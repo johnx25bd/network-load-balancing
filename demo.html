@@ -3,1196 +3,1575 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Network Load Balancing — Market Simulation</title>
+<title>Network Load Balancing — One City, Three Pricing Regimes</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
+@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
 
-  body {
-    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
-    background: #08080c;
-    color: #d0d0dc;
-    display: flex;
-    height: 100vh;
-    overflow: hidden;
-  }
+* { margin: 0; padding: 0; box-sizing: border-box; }
 
-  /* ── Sidebar ── */
-  #sidebar {
-    width: 360px;
-    min-width: 360px;
-    background: #0c0c12;
-    border-right: 1px solid #1c1c2e;
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    overflow-y: auto;
-  }
+:root {
+  --bg: #07090d;
+  --surface: #0c1016;
+  --panel: #0f141c;
+  --panel-2: #131a24;
+  --line: #1c2531;
+  --line-2: #27313f;
+  --ink: #e6edf3;
+  --ink-2: #8b98a9;
+  --ink-3: #57616e;
+  /* categorical series — validated (dark, ΔE 42.6 worst adjacent) */
+  --w-none: #d55181;
+  --w-cordon: #c98500;
+  --w-market: #3987e5;
+  --good: #199e70;
+  --bad: #e66767;
+}
 
-  h1 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px; color: #a0a0c0; }
-  h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #707090; margin-bottom: 6px; }
+html, body { height: 100%; }
 
-  .panel {
-    background: #10101a;
-    border: 1px solid #1e1e34;
-    border-radius: 8px;
-    padding: 14px;
-  }
+body {
+  font-family: 'IBM Plex Mono', 'SF Mono', Consolas, monospace;
+  background:
+    radial-gradient(1100px 500px at 70% -10%, #0d1420 0%, transparent 60%),
+    var(--bg);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 
-  .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; font-size: 12px; }
-  .stat-label { color: #7878a0; }
-  .stat-value { color: #e8e8f4; font-weight: 500; }
-  .stat-value.good { color: #34d399; }
-  .stat-value.warn { color: #fbbf24; }
-  .stat-value.bad { color: #fb7185; }
+h1, h2, h3, .display { font-family: 'Chakra Petch', 'IBM Plex Mono', monospace; }
 
-  .control-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; padding: 2px 0; }
-  .control-row label { color: #9090b0; }
-  input[type="range"] { width: 120px; accent-color: #818cf8; }
+/* ═══ Header ═══ */
+header {
+  display: flex; align-items: center; gap: 22px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(12,16,22,0.85);
+  flex-wrap: wrap;
+}
+.brand h1 {
+  font-size: 15px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase;
+  background: linear-gradient(90deg, #e6edf3, #7fa8d9);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  white-space: nowrap;
+}
+.brand .sub { font-size: 9.5px; color: var(--ink-3); letter-spacing: 1.2px; text-transform: uppercase; margin-top: 1px; }
 
-  button {
-    background: #6366f1; color: white; border: none; border-radius: 6px;
-    padding: 8px 16px; font-size: 12px; font-family: inherit; cursor: pointer;
-    transition: all 0.15s;
-  }
-  button:hover { background: #4f46e5; }
-  button.secondary { background: #1c1c30; color: #9090b0; border: 1px solid #2a2a44; }
-  button.secondary:hover { background: #28284a; }
-  button.large { padding: 12px 24px; font-size: 14px; width: 100%; }
+.tabs { display: flex; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 3px; }
+.tabs button {
+  font-family: 'Chakra Petch', monospace; font-size: 11px; font-weight: 600;
+  letter-spacing: 1px; text-transform: uppercase;
+  background: transparent; color: var(--ink-2); border: none; border-radius: 5px;
+  padding: 6px 14px; cursor: pointer; transition: all .15s;
+}
+.tabs button.active { background: var(--panel-2); color: var(--ink); box-shadow: 0 0 0 1px var(--line-2); }
+.tabs button:hover:not(.active) { color: var(--ink); }
 
-  .btn-row { display: flex; gap: 8px; }
-  .btn-row button { flex: 1; }
+.controls { display: flex; align-items: center; gap: 14px; margin-left: auto; flex-wrap: wrap; }
+.ctl { display: flex; flex-direction: column; gap: 2px; }
+.ctl label { font-size: 8.5px; color: var(--ink-3); letter-spacing: 1px; text-transform: uppercase; }
+.ctl input[type="range"] { width: 92px; accent-color: var(--w-market); height: 14px; }
 
-  .event-log { font-size: 10px; max-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
-  .event-log .event { padding: 2px 0; border-bottom: 1px solid #12121a; color: #7878a0; }
-  .event-log .event span { color: #b0b0cc; }
+button.primary {
+  font-family: 'Chakra Petch', monospace; font-weight: 600; font-size: 12px; letter-spacing: 1px;
+  background: var(--w-market); color: #fff; border: none; border-radius: 6px;
+  padding: 8px 18px; cursor: pointer; text-transform: uppercase; transition: all .15s;
+}
+button.primary:hover { filter: brightness(1.15); }
+button.ghost {
+  font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+  background: var(--panel); color: var(--ink-2); border: 1px solid var(--line-2);
+  border-radius: 6px; padding: 7px 12px; cursor: pointer; transition: all .15s;
+}
+button.ghost:hover { color: var(--ink); border-color: #38455a; }
 
-  /* ── Canvas area ── */
-  #canvas-wrap { flex: 1; position: relative; }
-  canvas { display: block; width: 100%; height: 100%; background: #08080c; }
+/* ═══ Compare mode ═══ */
+main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+#compare { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; min-height: 0; }
 
-  /* ── Tooltip ── */
-  .tooltip {
-    position: absolute; background: #12121e; border: 1px solid #2a2a48; border-radius: 8px;
-    padding: 12px; font-size: 11px; pointer-events: none; display: none; z-index: 20;
-    min-width: 230px; box-shadow: 0 12px 40px rgba(0,0,0,0.6);
-  }
-  .tooltip .tt-title { font-weight: 600; color: #e8e8f4; margin-bottom: 6px; font-size: 12px; }
-  .tooltip .tt-section { margin-top: 8px; padding-top: 8px; border-top: 1px solid #1e1e34; }
+.lab { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; min-height: 0; position: relative; }
 
-  /* ── Walkthrough overlay ── */
-  #walkthrough {
-    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-    display: flex; align-items: flex-end; justify-content: center;
-    pointer-events: none; z-index: 30;
-  }
+.world-panel {
+  display: flex; flex-direction: column; min-height: 0;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  overflow: hidden;
+}
+.panel-head { padding: 9px 12px 7px; border-bottom: 1px solid var(--line); }
+.panel-title { display: flex; align-items: baseline; gap: 8px; }
+.panel-title .dot { width: 8px; height: 8px; border-radius: 2px; flex: none; align-self: center; }
+.panel-title h2 { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
+.panel-title .tagline { font-size: 9px; color: var(--ink-3); margin-left: auto; text-align: right; letter-spacing: .3px; }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 7px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+.kpi .v { font-size: 14px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.kpi .k { font-size: 8px; color: var(--ink-3); letter-spacing: .8px; text-transform: uppercase; margin-top: 1px; }
+.canvas-wrap { flex: 1; position: relative; min-height: 0; }
+.canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
 
-  #wt-card {
-    pointer-events: all;
-    background: #10101aee; border: 1px solid #2a2a48; border-radius: 12px;
-    padding: 24px 28px; margin: 30px; max-width: 560px; width: 100%;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
-    backdrop-filter: blur(8px);
-    transition: opacity 0.3s;
-  }
+/* ═══ Race strip ═══ */
+.race { height: 178px; display: grid; grid-template-columns: 1fr 1fr 280px; gap: 10px; flex: none; }
+.chart-card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  display: flex; flex-direction: column; padding: 9px 12px 8px; position: relative; min-width: 0;
+}
+.chart-card h3 { font-size: 10px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-2); }
+.chart-card .chart-wrap { flex: 1; position: relative; min-height: 0; margin-top: 4px; }
+.chart-card canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.chart-tip {
+  position: absolute; pointer-events: none; display: none; z-index: 5;
+  background: #131a24f0; border: 1px solid var(--line-2); border-radius: 6px;
+  padding: 6px 9px; font-size: 10px; white-space: nowrap;
+}
+.chart-tip .row { display: flex; align-items: center; gap: 6px; padding: 1px 0; color: var(--ink-2); }
+.chart-tip .row b { color: var(--ink); font-weight: 600; margin-left: auto; padding-left: 10px; font-variant-numeric: tabular-nums; }
+.chart-tip .chip { width: 7px; height: 7px; border-radius: 2px; }
 
-  #wt-card .step-indicator {
-    font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px;
-    color: #6366f1; margin-bottom: 10px;
-  }
+.verdict {
+  background: linear-gradient(160deg, #101826, var(--panel));
+  border: 1px solid var(--line-2); border-radius: 10px; padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.verdict h3 { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-2); }
+.verdict .hero { font-family: 'Chakra Petch', monospace; font-size: 27px; font-weight: 700; color: var(--w-market); line-height: 1.05; font-variant-numeric: tabular-nums; }
+.verdict .hero-sub { font-size: 10px; color: var(--ink-2); line-height: 1.45; }
+.verdict .minor { font-size: 10px; color: var(--ink-2); padding-top: 5px; border-top: 1px solid var(--line); line-height: 1.5; }
+.verdict .minor b { color: var(--ink); font-weight: 600; }
+.verdict .demand-note { font-size: 9px; color: var(--ink-3); margin-top: auto; line-height: 1.45; }
+.verdict .demand-note b { color: var(--ink-2); }
 
-  #wt-card .step-title {
-    font-size: 16px; font-weight: 600; color: #e8e8f4; margin-bottom: 8px;
-  }
+/* ═══ Intro overlay ═══ */
+#intro {
+  position: absolute; inset: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(7,9,13,0.72); backdrop-filter: blur(5px);
+  border-radius: 10px; transition: opacity .35s;
+}
+#intro.gone { opacity: 0; pointer-events: none; }
+.intro-card {
+  max-width: 520px; margin: 20px; padding: 30px 34px;
+  background: linear-gradient(165deg, #121a27, #0d1119);
+  border: 1px solid var(--line-2); border-radius: 14px;
+  box-shadow: 0 30px 80px rgba(0,0,0,.6);
+}
+.intro-card .eyebrow { font-size: 9px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--w-market); margin-bottom: 12px; }
+.intro-card h2 { font-size: 24px; font-weight: 700; line-height: 1.2; margin-bottom: 12px; }
+.intro-card p { font-size: 12px; color: var(--ink-2); line-height: 1.65; margin-bottom: 10px; }
+.intro-card p b { color: var(--ink); font-weight: 600; }
+.intro-legend { display: flex; flex-direction: column; gap: 5px; margin: 14px 0 18px; }
+.intro-legend .row { display: flex; align-items: center; gap: 9px; font-size: 11px; color: var(--ink-2); }
+.intro-legend .chip { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+.intro-legend b { color: var(--ink); font-weight: 600; }
+.intro-card .hint { font-size: 9.5px; color: var(--ink-3); margin-top: 12px; }
 
-  #wt-card .step-body {
-    font-size: 13px; color: #9898b8; line-height: 1.6; margin-bottom: 16px;
-  }
+/* ═══ Mechanism mode ═══ */
+#mechanism { flex: 1; display: flex; min-height: 0; }
+#mechanism.hidden, #compare.hidden { display: none; }
+#sidebar {
+  width: 330px; min-width: 330px; border-right: 1px solid var(--line);
+  background: var(--surface); padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  overflow-y: auto;
+}
+.side-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 11px 13px; }
+.side-panel h2 { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.2px; color: var(--ink-2); margin-bottom: 6px; }
+.stat-row { display: flex; justify-content: space-between; align-items: center; padding: 2.5px 0; font-size: 11.5px; }
+.stat-label { color: var(--ink-3); }
+.stat-value { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.stat-value.good { color: var(--good); }
+.stat-value.warn { color: var(--w-cordon); }
+.stat-value.bad { color: var(--bad); }
+.control-row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; padding: 3px 0; }
+.control-row label { color: var(--ink-2); }
+.control-row input[type="range"] { width: 110px; accent-color: var(--w-market); }
+.event-log { font-size: 9.5px; max-height: 150px; overflow-y: auto; }
+.event-log .event { padding: 2px 0; border-bottom: 1px solid #131922; color: var(--ink-3); }
+.event-log .event span { color: var(--ink-2); }
 
-  #wt-card .step-body strong { color: #c0c0e0; }
+#mech-canvas-wrap { flex: 1; position: relative; min-height: 0; }
+#mech-canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
-  #wt-nav { display: flex; gap: 10px; justify-content: flex-end; }
+/* walkthrough */
+#walkthrough {
+  position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center;
+  pointer-events: none; z-index: 30;
+}
+#walkthrough.hidden { display: none; }
+#wt-card {
+  pointer-events: all; background: #10161fee; border: 1px solid var(--line-2); border-radius: 12px;
+  padding: 22px 26px; margin: 26px; max-width: 580px; width: 100%;
+  box-shadow: 0 20px 60px rgba(0,0,0,.55); backdrop-filter: blur(8px);
+}
+#wt-card .step-indicator { font-family:'Chakra Petch',monospace; font-size: 9.5px; text-transform: uppercase; letter-spacing: 2px; color: var(--w-market); margin-bottom: 9px; }
+#wt-card .step-title { font-family:'Chakra Petch',monospace; font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+#wt-card .step-body { font-size: 12px; color: var(--ink-2); line-height: 1.65; margin-bottom: 15px; }
+#wt-card .step-body strong { color: var(--ink); }
+#wt-nav { display: flex; gap: 10px; justify-content: flex-end; }
 
-  .hidden { display: none !important; }
+/* tooltip (shared) */
+.tooltip {
+  position: fixed; background: #10161fF2; border: 1px solid var(--line-2); border-radius: 8px;
+  padding: 11px 13px; font-size: 10.5px; pointer-events: none; display: none; z-index: 60;
+  min-width: 210px; box-shadow: 0 12px 40px rgba(0,0,0,.6);
+}
+.tooltip .tt-title { font-family:'Chakra Petch',monospace; font-weight: 600; color: var(--ink); margin-bottom: 5px; font-size: 11.5px; }
+.tooltip .tt-section { margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); }
 
-  /* ── Sim controls panel (hidden during walkthrough) ── */
-  #sim-controls { transition: opacity 0.3s; }
+footer {
+  flex: none; display: flex; align-items: center; gap: 14px;
+  padding: 5px 18px; border-top: 1px solid var(--line);
+  font-size: 9px; color: var(--ink-3); letter-spacing: .5px;
+}
+footer a { color: var(--ink-2); text-decoration: none; }
+footer a:hover { color: var(--ink); }
+
+@media (max-width: 1100px) {
+  body { overflow: auto; }
+  main, #compare { flex: none; }
+  .lab { grid-template-columns: 1fr; }
+  .world-panel { min-height: 380px; }
+  .canvas-wrap { min-height: 300px; }
+  .race { grid-template-columns: 1fr; height: auto; }
+  .chart-card { height: 150px; }
+  #mechanism { flex-direction: column; }
+  #sidebar { width: 100%; min-width: 0; border-right: none; border-bottom: 1px solid var(--line); }
+  #mech-canvas-wrap { min-height: 480px; }
+}
 </style>
 </head>
 <body>
 
-<div id="sidebar">
-  <div>
+<header>
+  <div class="brand">
     <h1>Network Load Balancing</h1>
-    <p style="font-size: 11px; color: #606080; margin-top: 4px;">Market-based congestion pricing</p>
+    <div class="sub">a precision congestion-pricing experiment</div>
   </div>
-
-  <div class="panel">
-    <h2>Simulation</h2>
-    <div class="stat-row"><span class="stat-label">Time step</span><span class="stat-value" id="stat-tick">0</span></div>
-    <div class="stat-row"><span class="stat-label">Time window</span><span class="stat-value" id="stat-window">0</span></div>
-    <div class="stat-row"><span class="stat-label">Active agents</span><span class="stat-value" id="stat-agents">0</span></div>
-    <div class="stat-row"><span class="stat-label">Completed trips</span><span class="stat-value" id="stat-completed">0</span></div>
-    <div class="stat-row"><span class="stat-label">Reroutes</span><span class="stat-value" id="stat-reroutes">0</span></div>
+  <div class="tabs">
+    <button id="tab-compare" class="active">Experiment</button>
+    <button id="tab-mechanism">Mechanism</button>
   </div>
-
-  <div class="panel">
-    <h2>Network metrics</h2>
-    <div class="stat-row"><span class="stat-label">Avg transit time</span><span class="stat-value" id="stat-transit">—</span></div>
-    <div class="stat-row"><span class="stat-label">Avg cost paid</span><span class="stat-value" id="stat-cost">—</span></div>
-    <div class="stat-row"><span class="stat-label">Network congestion</span><span class="stat-value" id="stat-congestion">0%</span></div>
-    <div class="stat-row"><span class="stat-label">Price spread</span><span class="stat-value" id="stat-spread">—</span></div>
+  <div class="controls">
+    <div class="ctl"><label>Speed</label><input type="range" id="ctrl-speed" min="1" max="20" value="9"></div>
+    <div class="ctl"><label>Demand</label><input type="range" id="ctrl-demand" min="2" max="22" value="11"></div>
+    <button class="ghost" id="btn-rush" title="Inject a surge of trips">Rush hour</button>
+    <button class="ghost" id="btn-reset" title="Same city, same demand, from t=0">Reset</button>
+    <button class="ghost" id="btn-reseed" title="Generate a new city + demand">New city</button>
+    <button class="primary" id="btn-run">Run</button>
   </div>
+</header>
 
-  <div class="panel" id="sim-controls">
-    <h2>Controls</h2>
-    <div class="control-row"><label>Speed</label><input type="range" id="ctrl-speed" min="1" max="20" value="6"></div>
-    <div class="control-row"><label>Spawn rate</label><input type="range" id="ctrl-spawn" min="1" max="10" value="3"></div>
-    <div class="control-row"><label>Reroute sensitivity</label><input type="range" id="ctrl-reroute" min="0" max="100" value="30"></div>
-    <div class="btn-row" style="margin-top: 8px;">
-      <button id="btn-start">Start</button>
-      <button id="btn-step" class="secondary">Step</button>
-      <button id="btn-reset" class="secondary">Reset</button>
-    </div>
-  </div>
-
-  <div class="panel">
-    <h2>Event log</h2>
-    <div class="event-log" id="event-log"></div>
-  </div>
-</div>
-
-<div id="canvas-wrap">
-  <canvas id="canvas"></canvas>
-  <div class="tooltip" id="tooltip"></div>
-  <div id="walkthrough">
-    <div id="wt-card">
-      <div class="step-indicator" id="wt-step-ind">Step 1 of 4</div>
-      <div class="step-title" id="wt-title"></div>
-      <div class="step-body" id="wt-body"></div>
-      <div id="wt-nav">
-        <button class="secondary" id="wt-skip">Skip intro</button>
-        <button id="wt-next">Next</button>
+<main>
+<!-- ═══════════════ COMPARE MODE ═══════════════ -->
+<section id="compare">
+  <div class="lab" id="lab">
+    <!-- world panels injected -->
+    <div id="intro">
+      <div class="intro-card">
+        <div class="eyebrow">Controlled experiment</div>
+        <h2>One city. Same drivers.<br>Three pricing regimes.</h2>
+        <p>Each panel below receives the <b>identical demand</b> — the same trips, departing at the same times, with the same preferences. The road physics are identical too: crowded segments slow everyone down. The <b>only</b> difference is how access to the network is priced.</p>
+        <div class="intro-legend">
+          <div class="row"><span class="chip" style="background:var(--w-none)"></span><b>Free-for-all</b>&nbsp;— no pricing; every driver optimizes selfishly</div>
+          <div class="row"><span class="chip" style="background:var(--w-cordon)"></span><b>Cordon zone</b>&nbsp;— a flat fee to cross into the city center</div>
+          <div class="row"><span class="chip" style="background:var(--w-market)"></span><b>Precision market</b>&nbsp;— per-segment, per-time-window dynamic prices</div>
+        </div>
+        <button class="primary" id="btn-intro-run">Run the experiment ▸</button>
+        <div class="hint">Hover any road segment to inspect it. Roads glow hotter as they congest.</div>
       </div>
     </div>
   </div>
-</div>
+  <div class="race">
+    <div class="chart-card">
+      <h3>Trip delay &nbsp;<span style="color:var(--ink-3);letter-spacing:0">— rolling avg, × free-flow time (1.0 = no congestion)</span></h3>
+      <div class="chart-wrap"><canvas id="chart-delay"></canvas><div class="chart-tip" id="tip-delay"></div></div>
+    </div>
+    <div class="chart-card">
+      <h3>Congested roads &nbsp;<span style="color:var(--ink-3);letter-spacing:0">— % of segments above 80% capacity</span></h3>
+      <div class="chart-wrap"><canvas id="chart-cong"></canvas><div class="chart-tip" id="tip-cong"></div></div>
+    </div>
+    <div class="verdict">
+      <h3>Live verdict</h3>
+      <div class="hero" id="verdict-hero">—</div>
+      <div class="hero-sub" id="verdict-sub">Run the experiment to gather data.</div>
+      <div class="minor" id="verdict-minor"></div>
+      <div class="demand-note" id="demand-note">Trips requested: <b>0</b> — identical in all three cities.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ MECHANISM MODE ═══════════════ -->
+<section id="mechanism" class="hidden">
+  <div id="sidebar">
+    <div class="side-panel">
+      <h2>Simulation</h2>
+      <div class="stat-row"><span class="stat-label">Time step</span><span class="stat-value" id="m-tick">0</span></div>
+      <div class="stat-row"><span class="stat-label">Pricing window</span><span class="stat-value" id="m-window">0</span></div>
+      <div class="stat-row"><span class="stat-label">Active agents</span><span class="stat-value" id="m-agents">0</span></div>
+      <div class="stat-row"><span class="stat-label">Completed trips</span><span class="stat-value" id="m-completed">0</span></div>
+      <div class="stat-row"><span class="stat-label">Reroutes</span><span class="stat-value" id="m-reroutes">0</span></div>
+    </div>
+    <div class="side-panel">
+      <h2>Network metrics</h2>
+      <div class="stat-row"><span class="stat-label">Avg trip delay</span><span class="stat-value" id="m-delay">—</span></div>
+      <div class="stat-row"><span class="stat-label">Avg paid</span><span class="stat-value" id="m-paid">—</span></div>
+      <div class="stat-row"><span class="stat-label">Network congestion</span><span class="stat-value" id="m-cong">0%</span></div>
+      <div class="stat-row"><span class="stat-label">Price spread</span><span class="stat-value" id="m-spread">—</span></div>
+    </div>
+    <div class="side-panel">
+      <h2>Market parameters</h2>
+      <div class="control-row"><label>Reroute sensitivity</label><input type="range" id="ctrl-reroute" min="0" max="100" value="25"></div>
+      <div class="control-row"><label>Price steepness</label><input type="range" id="ctrl-steep" min="10" max="120" value="55"></div>
+      <div style="font-size:9px;color:var(--ink-3);margin-top:6px;line-height:1.5">
+        Steeper bonding curves punish congestion harder; sensitive agents abandon routes for smaller savings.
+      </div>
+    </div>
+    <div class="side-panel">
+      <h2>Event log</h2>
+      <div class="event-log" id="event-log"></div>
+    </div>
+    <div class="side-panel" style="border-color:var(--line-2)">
+      <div style="font-size:10px;color:var(--ink-2);line-height:1.6">
+        This sandbox runs the <b style="color:var(--w-market)">precision market</b> alone.
+        Hover a road for its live <b style="color:var(--ink)">bonding curve</b>; hover an agent for its route and preferences.
+      </div>
+      <button class="ghost" id="btn-replay-wt" style="margin-top:9px;width:100%">Replay walkthrough</button>
+    </div>
+  </div>
+  <div id="mech-canvas-wrap">
+    <canvas id="mech-canvas"></canvas>
+    <div id="walkthrough">
+      <div id="wt-card">
+        <div class="step-indicator" id="wt-step-ind">Step 1 of 4</div>
+        <div class="step-title" id="wt-title"></div>
+        <div class="step-body" id="wt-body"></div>
+        <div id="wt-nav">
+          <button class="ghost" id="wt-skip">Skip intro</button>
+          <button class="primary" id="wt-next">Next</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <span>MARKET-BASED TRANSPORT NETWORK LOAD BALANCING</span>
+  <a href="https://github.com/johnx25bd/network-load-balancing" target="_blank" rel="noopener">proposal &amp; source ↗</a>
+  <span style="margin-left:auto" id="foot-status">paused</span>
+</footer>
+
+<div class="tooltip" id="tooltip"></div>
 
 <script>
-// ═══════════════════════════════════════════════════════════════════════════════
-// CONFIGURATION
-// ═══════════════════════════════════════════════════════════════════════════════
+'use strict';
+// ═══════════════════════════════════════════════════════════════════════════
+// CONFIG + SEEDED RNG
+// ═══════════════════════════════════════════════════════════════════════════
 
-const GRID_COLS = 7, GRID_ROWS = 7, NODE_SPACING = 90, NODE_RADIUS = 5;
-const TOKEN_WINDOW = 8, BASE_PRICE = 1.0, BONDING_K = 0.4, CAPACITY = 6;
+const CFG = {
+  COLS: 7, ROWS: 7,
+  CAP: 4,              // nominal segment capacity (agents at once)
+  WINDOW: 8,           // ticks per pricing window
+  BASE_PRICE: 1.0,
+  K: 0.55,             // bonding-curve steepness (mechanism slider overrides)
+  CORDON_FEE: 3.2,     // flat fee per cordon crossing
+  SLOW: 3.4,           // congestion slowdown coefficient
+  SPEED: 0.55,         // grid-units per tick at free flow
+  RR_THRESH: 0.16,     // reroute if ≥16% generalized-cost savings
+  RR_PROB: 0.45,       // chance an agent re-evaluates at a node
+  RR_COOLDOWN: 2,      // edges traversed before re-evaluating again
+  DEMAND_SCALE: 3,     // trips per tick multiplier on the demand slider
+  HIST_MAX: 300,       // chart points kept
+  HIST_EVERY: 2,       // push a chart point every N ticks
+};
 
-const AGENT_COLORS = [
-  '#818cf8','#f472b6','#34d399','#fbbf24','#38bdf8','#fb923c',
-  '#a78bfa','#2dd4bf','#f87171','#4ade80','#e879f9','#facc15',
-  '#22d3ee','#c084fc','#fb7185','#a3e635',
+let SEED = 20260702;
+
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+const WORLD_DEFS = [
+  { id: 'none',   name: 'Free-for-all',     tagline: 'no pricing · selfish routing',        color: '#d55181', dotColor: '#e87ba4' },
+  { id: 'cordon', name: 'Cordon zone',      tagline: 'flat fee to enter the center',        color: '#c98500', dotColor: '#eda100' },
+  { id: 'market', name: 'Precision market', tagline: 'dynamic per-segment · per-window',    color: '#3987e5', dotColor: '#6da7ec' },
 ];
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// STATE
-// ═══════════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════════
+// CITY — shared, read-only graph
+// ═══════════════════════════════════════════════════════════════════════════
 
-let nodes = [], edges = [], edgeMap = {}, agents = [];
-let tick = 0, running = false, animFrame = null;
-let completedTrips = [], totalReroutes = 0, agentIdCounter = 0, lastTickTime = 0;
-let hoveredAgent = null, hoveredEdge = null;
-let mode = 'walkthrough'; // 'walkthrough' | 'simulate'
-let wtStep = 0;
-let wtAgent = null; // the walkthrough demo agent
-let wtAltRoutes = []; // alternative routes shown during step 4
-let wtCongestionEdges = []; // edges we artificially congest for the reroute demo
+function buildCity(seed) {
+  const rng = mulberry32(seed);
+  const nodes = [], edges = [], edgeMap = {};
+  const C = CFG.COLS, R = CFG.ROWS;
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// CANVAS
-// ═══════════════════════════════════════════════════════════════════════════════
-
-const canvas = document.getElementById('canvas');
-const ctx = canvas.getContext('2d');
-const tooltip = document.getElementById('tooltip');
-
-function resize() {
-  const wrap = document.getElementById('canvas-wrap');
-  canvas.width = wrap.clientWidth * devicePixelRatio;
-  canvas.height = wrap.clientHeight * devicePixelRatio;
-  canvas.style.width = wrap.clientWidth + 'px';
-  canvas.style.height = wrap.clientHeight + 'px';
-  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-}
-window.addEventListener('resize', () => { resize(); draw(); });
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// GRAPH
-// ═══════════════════════════════════════════════════════════════════════════════
-
-function buildGraph() {
-  nodes = []; edges = []; edgeMap = {};
-  const wrap = document.getElementById('canvas-wrap');
-  const totalW = (GRID_COLS - 1) * NODE_SPACING;
-  const totalH = (GRID_ROWS - 1) * NODE_SPACING;
-  const ox = (wrap.clientWidth - totalW) / 2;
-  const oy = (wrap.clientHeight - totalH) / 2;
-
-  for (let r = 0; r < GRID_ROWS; r++) {
-    for (let c = 0; c < GRID_COLS; c++) {
-      const id = r * GRID_COLS + c;
-      nodes.push({
-        id, row: r, col: c,
-        x: ox + c * NODE_SPACING + (Math.random() - 0.5) * 14,
-        y: oy + r * NODE_SPACING + (Math.random() - 0.5) * 14,
-      });
-    }
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+    nodes.push({
+      id: r * C + c, row: r, col: c,
+      gx: c + (rng() - 0.5) * 0.22,
+      gy: r + (rng() - 0.5) * 0.22,
+    });
   }
+
+  const cordon = new Set();
+  for (const n of nodes) if (n.row >= 2 && n.row <= 4 && n.col >= 2 && n.col <= 4) cordon.add(n.id);
 
   function addEdge(a, b) {
     const key = Math.min(a, b) + '-' + Math.max(a, b);
     if (edgeMap[key]) return;
     const na = nodes[a], nb = nodes[b];
-    const dist = Math.hypot(na.x - nb.x, na.y - nb.y);
-    const edge = { a, b, key, dist, baseCost: dist / NODE_SPACING, tokensSold: {}, priceHistory: [] };
-    edges.push(edge);
-    edgeMap[key] = edge;
+    const len = Math.hypot(na.gx - nb.gx, na.gy - nb.gy);
+    const crossing = cordon.has(a) !== cordon.has(b);
+    const e = { a, b, key, len, crossing, idx: edges.length };
+    edges.push(e); edgeMap[key] = e;
   }
 
-  for (let r = 0; r < GRID_ROWS; r++) {
-    for (let c = 0; c < GRID_COLS; c++) {
-      const id = r * GRID_COLS + c;
-      if (c < GRID_COLS - 1) addEdge(id, id + 1);
-      if (r < GRID_ROWS - 1) addEdge(id, id + GRID_COLS);
-      if (r < GRID_ROWS - 1 && c < GRID_COLS - 1 && Math.random() < 0.25)
-        addEdge(id, id + GRID_COLS + 1);
-      if (r < GRID_ROWS - 1 && c > 0 && Math.random() < 0.25)
-        addEdge(id, id + GRID_COLS - 1);
-    }
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+    const id = r * C + c;
+    if (c < C - 1) addEdge(id, id + 1);
+    if (r < R - 1) addEdge(id, id + C);
+    if (r < R - 1 && c < C - 1 && rng() < 0.25) addEdge(id, id + C + 1);
+    if (r < R - 1 && c > 0 && rng() < 0.25) addEdge(id, id + C - 1);
   }
+
+  // adjacency
+  const adj = nodes.map(() => []);
+  for (const e of edges) { adj[e.a].push({ node: e.b, edge: e }); adj[e.b].push({ node: e.a, edge: e }); }
+
+  return { nodes, edges, edgeMap, adj, cordon };
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// BONDING CURVE
-// ═══════════════════════════════════════════════════════════════════════════════
-
-function tokenPrice(edge, w) {
-  const sold = edge.tokensSold[w] || 0;
-  return BASE_PRICE * edge.baseCost * Math.exp(BONDING_K * sold / CAPACITY);
-}
-function buyToken(edge, w) {
-  const p = tokenPrice(edge, w);
-  edge.tokensSold[w] = (edge.tokensSold[w] || 0) + 1;
-  return p;
-}
-function sellToken(edge, w) {
-  const sold = edge.tokensSold[w] || 0;
-  if (sold <= 0) return 0;
-  edge.tokensSold[w] = sold - 1;
-  return tokenPrice(edge, w);
-}
-function currentWindow() { return Math.floor(tick / TOKEN_WINDOW); }
-function edgeCongestion(edge) {
-  return Math.min((edge.tokensSold[currentWindow()] || 0) / CAPACITY, 1);
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// DIJKSTRA
-// ═══════════════════════════════════════════════════════════════════════════════
-
-function getNeighbors(nodeId) {
-  const r = [];
-  for (const e of edges) {
-    if (e.a === nodeId) r.push({ node: e.b, edge: e });
-    else if (e.b === nodeId) r.push({ node: e.a, edge: e });
-  }
-  return r;
-}
-
-function dijkstra(start, end, prefs, startW) {
-  const dist = new Float64Array(nodes.length).fill(Infinity);
-  const prev = new Int32Array(nodes.length).fill(-1);
-  const prevEdge = new Array(nodes.length).fill(null);
-  const arrW = new Int32Array(nodes.length).fill(startW);
-  const visited = new Set();
+// distance-only shortest time (free-flow benchmark, policy-independent)
+function freeflowTime(city, start, end) {
+  const dist = new Float64Array(city.nodes.length).fill(Infinity);
   dist[start] = 0;
-  const pq = [{ node: start, cost: 0 }];
-
+  const visited = new Set();
+  const pq = [{ n: start, d: 0 }];
   while (pq.length) {
-    pq.sort((a, b) => a.cost - b.cost);
-    const { node: u } = pq.shift();
-    if (visited.has(u)) continue;
-    visited.add(u);
-    if (u === end) break;
-    for (const { node: v, edge } of getNeighbors(u)) {
-      if (visited.has(v)) continue;
-      const w = arrW[u] + Math.ceil(edge.baseCost);
-      const price = tokenPrice(edge, w);
-      const cong = (edge.tokensSold[w] || 0) / CAPACITY;
-      const c = edge.baseCost * prefs.speed + price * prefs.cost + cong * 2 * prefs.comfort;
-      const nd = dist[u] + c;
-      if (nd < dist[v]) {
-        dist[v] = nd; prev[v] = u; prevEdge[v] = edge; arrW[v] = w;
-        pq.push({ node: v, cost: nd });
-      }
+    pq.sort((x, y) => x.d - y.d);
+    const { n } = pq.shift();
+    if (visited.has(n)) continue;
+    visited.add(n);
+    if (n === end) break;
+    for (const { node: v, edge } of city.adj[n]) {
+      const nd = dist[n] + edge.len / CFG.SPEED;
+      if (nd < dist[v]) { dist[v] = nd; pq.push({ n: v, d: nd }); }
     }
   }
-  if (dist[end] === Infinity) return null;
-  const path = [], pathEdges = [];
-  let cur = end;
-  while (cur !== start) { path.unshift(cur); pathEdges.unshift(prevEdge[cur]); cur = prev[cur]; }
-  path.unshift(start);
-  return { path, edges: pathEdges, cost: dist[end] };
+  return dist[end];
 }
 
-// Find K-shortest-ish diverse paths using penalty method
-function findAlternativeRoutes(start, end, prefs, startW, primaryEdgeKeys, k) {
-  const alts = [];
-  // Temporarily penalize primary route edges
-  const origCosts = {};
-  for (const key of primaryEdgeKeys) {
-    const e = edgeMap[key];
-    if (e) { origCosts[key] = e.baseCost; e.baseCost *= 3; }
+// ═══════════════════════════════════════════════════════════════════════════
+// DEMAND — one deterministic trip stream, consumed identically by every world
+// ═══════════════════════════════════════════════════════════════════════════
+
+function makeDemand(seed, city) {
+  const rng = mulberry32(seed ^ 0x9e3779b9);
+  const centerIds = [...city.cordon];
+  const trips = [];
+
+  function pickPrefs() {
+    const p = { speed: 0.25 + rng() * 0.5, cost: 0.12 + rng() * 0.75, comfort: 0.08 + rng() * 0.3 };
+    const s = p.speed + p.cost + p.comfort;
+    p.speed /= s; p.cost /= s; p.comfort /= s;
+    return p;
   }
-  for (let i = 0; i < k; i++) {
-    const route = dijkstra(start, end, prefs, startW);
-    if (route) {
-      alts.push(route);
-      // Penalize this route too for next iteration
-      for (const e of route.edges) { e.baseCost *= 2; }
-    }
+  function manhattan(a, b) {
+    const na = city.nodes[a], nb = city.nodes[b];
+    return Math.abs(na.row - nb.row) + Math.abs(na.col - nb.col);
   }
-  // Restore
-  for (const key of primaryEdgeKeys) {
-    const e = edgeMap[key];
-    if (e) e.baseCost = origCosts[key];
-  }
-  for (const alt of alts) {
-    for (const e of alt.edges) {
-      const orig = origCosts[e.key];
-      if (orig !== undefined) e.baseCost = orig;
-      // For non-primary edges that got penalized in iteration
-      else e.baseCost = e.dist / NODE_SPACING;
-    }
-  }
-  return alts;
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// AGENTS
-// ═══════════════════════════════════════════════════════════════════════════════
-
-function randomPrefs() {
-  const r = () => 0.2 + Math.random() * 0.8;
-  const p = { speed: r(), cost: r(), comfort: r() };
-  const s = p.speed + p.cost + p.comfort;
-  p.speed /= s; p.cost /= s; p.comfort /= s;
-  return p;
-}
-
-function createAgent(origin, dest, prefs) {
-  const route = dijkstra(origin, dest, prefs, currentWindow());
-  if (!route) return null;
-  const agent = {
-    id: agentIdCounter++, origin, dest, prefs, route,
-    pathIndex: 0, progress: 0, tokens: [], totalCost: 0,
-    startTick: tick, color: AGENT_COLORS[agentIdCounter % AGENT_COLORS.length],
-    rerouted: false,
-  };
-  let w = currentWindow();
-  for (const edge of route.edges) {
-    w += Math.ceil(edge.baseCost);
-    const price = buyToken(edge, w);
-    agent.tokens.push({ edge, window: w, price });
-    agent.totalCost += price;
-  }
-  return agent;
-}
-
-function spawnAgent() {
-  let origin, dest;
-  do {
-    origin = Math.floor(Math.random() * nodes.length);
-    dest = Math.floor(Math.random() * nodes.length);
-  } while (origin === dest ||
-           Math.abs(nodes[origin].row - nodes[dest].row) +
-           Math.abs(nodes[origin].col - nodes[dest].col) < 3);
-  const agent = createAgent(origin, dest, randomPrefs());
-  if (!agent) return;
-  agents.push(agent);
-  logEvent(`Agent <span style="color:${agent.color}">#${agent.id}</span> → ${nodeName(agent.dest)}`);
-}
-
-function nodeName(id) { const n = nodes[id]; return `(${n.col},${n.row})`; }
-
-function agentPos(agent) {
-  if (agent.pathIndex >= agent.route.path.length - 1) return null;
-  const a = nodes[agent.route.path[agent.pathIndex]];
-  const b = nodes[agent.route.path[agent.pathIndex + 1]];
-  return { x: a.x + (b.x - a.x) * agent.progress, y: a.y + (b.y - a.y) * agent.progress };
-}
-
-function moveAgents() {
-  for (let i = agents.length - 1; i >= 0; i--) {
-    const agent = agents[i];
-    if (agent.pathIndex >= agent.route.path.length - 1) {
-      completedTrips.push({ duration: tick - agent.startTick, cost: agent.totalCost, rerouted: agent.rerouted });
-      logEvent(`<span style="color:#34d399">Agent #${agent.id} arrived</span> — cost ${agent.totalCost.toFixed(1)}`);
-      agents.splice(i, 1);
-      continue;
-    }
-    const edge = agent.route.edges[agent.pathIndex];
-    agent.progress += 0.4 / edge.baseCost;
-    if (agent.progress >= 1) {
-      agent.pathIndex++; agent.progress = 0;
-      if (agent.pathIndex < agent.route.path.length - 1) maybeReroute(agent);
-    }
-  }
-}
-
-function maybeReroute(agent) {
-  const thresh = parseInt(document.getElementById('ctrl-reroute').value) / 100;
-  const cur = agent.route.path[agent.pathIndex];
-  let remCost = 0;
-  for (let i = agent.pathIndex; i < agent.route.edges.length; i++) {
-    remCost += tokenPrice(agent.tokens[i].edge, agent.tokens[i].window);
-  }
-  const alt = dijkstra(cur, agent.dest, agent.prefs, currentWindow());
-  if (!alt) return;
-  let altCost = 0, w = currentWindow();
-  for (const e of alt.edges) { w += Math.ceil(e.baseCost); altCost += tokenPrice(e, w); }
-  const savings = (remCost - altCost) / remCost;
-  if (savings > thresh) {
-    let refund = 0;
-    for (let i = agent.pathIndex; i < agent.tokens.length; i++) refund += sellToken(agent.tokens[i].edge, agent.tokens[i].window);
-    agent.tokens = agent.tokens.slice(0, agent.pathIndex);
-    w = currentWindow();
-    for (const e of alt.edges) { w += Math.ceil(e.baseCost); agent.tokens.push({ edge: e, window: w, price: buyToken(e, w) }); }
-    agent.route = { path: [cur, ...alt.path.slice(1)], edges: alt.edges, cost: altCost };
-    agent.pathIndex = 0; agent.progress = 0;
-    agent.totalCost += altCost - refund;
-    agent.rerouted = true; totalReroutes++;
-    logEvent(`<span style="color:#fbbf24">Agent #${agent.id} rerouted</span> (${(savings*100).toFixed(0)}% savings)`);
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// COLOR UTILITIES
-// ═══════════════════════════════════════════════════════════════════════════════
-
-function parseHex(h) { return [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)]; }
-function hexRgba(h, a) { const [r,g,b] = parseHex(h); return `rgba(${r},${g},${b},${a})`; }
-function lerp3(a, b, t) { return `rgb(${Math.round(a[0]+(b[0]-a[0])*t)},${Math.round(a[1]+(b[1]-a[1])*t)},${Math.round(a[2]+(b[2]-a[2])*t)})`; }
-
-function priceColor(price) {
-  const r = Math.min(Math.max((price / BASE_PRICE - 0.8) * 1.2, 0), 1);
-  return r < 0.5 ? lerp3([52,211,153],[251,191,36], r*2) : lerp3([251,191,36],[251,113,133], (r-0.5)*2);
-}
-
-function congestionColor(cong) {
-  const c = Math.min(Math.max(cong, 0), 1);
-  return c < 0.5 ? lerp3([52,211,153],[251,191,36], c*2) : lerp3([251,191,36],[251,113,133], (c-0.5)*2);
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// DRAWING
-// ═══════════════════════════════════════════════════════════════════════════════
-
-function drawArrowHead(fromX, fromY, toX, toY, color, alpha, size) {
-  const angle = Math.atan2(toY - fromY, toX - fromX);
-  const mx = (fromX + toX) / 2, my = (fromY + toY) / 2;
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = color;
-  ctx.translate(mx, my);
-  ctx.rotate(angle);
-  ctx.beginPath();
-  ctx.moveTo(size, 0);
-  ctx.lineTo(-size * 0.6, -size * 0.5);
-  ctx.lineTo(-size * 0.6, size * 0.5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-}
-
-function drawRoute(pathNodes, color, lineWidth, alpha, showArrows, showCongestion, tokens) {
-  // Glow layer
-  ctx.beginPath();
-  ctx.globalAlpha = alpha * 0.3;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth + 10;
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (let i = 0; i < pathNodes.length; i++) {
-    const n = nodes[pathNodes[i]];
-    if (i === 0) ctx.moveTo(n.x, n.y); else ctx.lineTo(n.x, n.y);
-  }
-  ctx.stroke();
-
-  // Main line
-  ctx.beginPath();
-  ctx.globalAlpha = alpha;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  for (let i = 0; i < pathNodes.length; i++) {
-    const n = nodes[pathNodes[i]];
-    if (i === 0) ctx.moveTo(n.x, n.y); else ctx.lineTo(n.x, n.y);
-  }
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-
-  // Arrows
-  if (showArrows) {
-    for (let i = 0; i < pathNodes.length - 1; i++) {
-      const a = nodes[pathNodes[i]], b = nodes[pathNodes[i + 1]];
-      drawArrowHead(a.x, a.y, b.x, b.y, color, alpha * 0.8, 6);
-    }
-  }
-
-  // Congestion pips on each segment
-  if (showCongestion && tokens) {
-    for (let i = 0; i < tokens.length && i < pathNodes.length - 1; i++) {
-      const a = nodes[pathNodes[i]], b = nodes[pathNodes[i + 1]];
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      const t = tokens[i];
-      const cong = (t.edge.tokensSold[t.window] || 0) / CAPACITY;
-      const cc = congestionColor(cong);
-
-      // Pip background
-      ctx.beginPath();
-      ctx.arc(mx, my, 8, 0, Math.PI * 2);
-      ctx.fillStyle = '#08080c';
-      ctx.globalAlpha = 0.8;
-      ctx.fill();
-
-      // Pip colored ring
-      ctx.beginPath();
-      ctx.arc(mx, my, 7, 0, Math.PI * 2);
-      ctx.strokeStyle = cc;
-      ctx.lineWidth = 2;
-      ctx.globalAlpha = 0.9;
-      ctx.stroke();
-
-      // Fill proportional to congestion
-      ctx.beginPath();
-      ctx.arc(mx, my, 5, -Math.PI/2, -Math.PI/2 + Math.PI * 2 * cong);
-      ctx.lineTo(mx, my);
-      ctx.closePath();
-      ctx.fillStyle = cc;
-      ctx.globalAlpha = 0.5;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
-  }
-}
-
-function drawNode(node, highlight, highlightColor) {
-  ctx.beginPath();
-  ctx.arc(node.x, node.y, NODE_RADIUS, 0, Math.PI * 2);
-  ctx.fillStyle = highlight ? hexRgba(highlightColor, 0.15) : '#10101a';
-  ctx.fill();
-  ctx.strokeStyle = highlight ? highlightColor : '#3a3a58';
-  ctx.lineWidth = highlight ? 2 : 1;
-  ctx.globalAlpha = highlight ? 0.8 : 0.6;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-}
-
-function drawOriginMarker(node, color, alpha) {
-  ctx.beginPath();
-  ctx.arc(node.x, node.y, NODE_RADIUS + 5, 0, Math.PI * 2);
-  ctx.strokeStyle = color;
-  ctx.globalAlpha = alpha;
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-  // Inner fill
-  ctx.beginPath();
-  ctx.arc(node.x, node.y, NODE_RADIUS + 2, 0, Math.PI * 2);
-  ctx.fillStyle = color;
-  ctx.globalAlpha = alpha * 0.2;
-  ctx.fill();
-  ctx.globalAlpha = 1;
-}
-
-function drawDestMarker(node, color, alpha) {
-  const s = NODE_RADIUS + 6;
-  ctx.beginPath();
-  ctx.moveTo(node.x, node.y - s);
-  ctx.lineTo(node.x + s, node.y);
-  ctx.lineTo(node.x, node.y + s);
-  ctx.lineTo(node.x - s, node.y);
-  ctx.closePath();
-  ctx.strokeStyle = color;
-  ctx.globalAlpha = alpha;
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-  ctx.fillStyle = color;
-  ctx.globalAlpha = alpha * 0.15;
-  ctx.fill();
-  ctx.globalAlpha = 1;
-}
-
-function drawAgentDot(x, y, color, size, isHovered) {
-  // Glow
-  const gr = ctx.createRadialGradient(x, y, 0, x, y, size * 3);
-  gr.addColorStop(0, hexRgba(color, isHovered ? 0.5 : 0.25));
-  gr.addColorStop(1, hexRgba(color, 0));
-  ctx.beginPath();
-  ctx.arc(x, y, size * 3, 0, Math.PI * 2);
-  ctx.fillStyle = gr;
-  ctx.fill();
-
-  // Dot
-  ctx.beginPath();
-  ctx.arc(x, y, size, 0, Math.PI * 2);
-  ctx.fillStyle = color;
-  ctx.fill();
-
-  // White core
-  ctx.beginPath();
-  ctx.arc(x, y, size * 0.35, 0, Math.PI * 2);
-  ctx.fillStyle = '#ffffff';
-  ctx.globalAlpha = 0.5;
-  ctx.fill();
-  ctx.globalAlpha = 1;
-}
-
-function drawLabel(x, y, text, color) {
-  ctx.font = 'bold 10px monospace';
-  ctx.fillStyle = '#08080c';
-  ctx.fillText(text, x + 1, y + 1);
-  ctx.fillStyle = color;
-  ctx.globalAlpha = 0.9;
-  ctx.fillText(text, x, y);
-  ctx.globalAlpha = 1;
-}
-
-function draw() {
-  const W = canvas.width / devicePixelRatio;
-  const H = canvas.height / devicePixelRatio;
-  ctx.clearRect(0, 0, W, H);
-  const win = currentWindow();
-  const isAgentHovered = hoveredAgent !== null;
-  const hoveredEdgeKeys = new Set();
-  if (hoveredAgent) {
-    for (const e of hoveredAgent.route.edges) hoveredEdgeKeys.add(e.key);
-  }
-
-  // ── Edges ──
-  for (const edge of edges) {
-    const na = nodes[edge.a], nb = nodes[edge.b];
-    const price = tokenPrice(edge, win);
-    const cong = edgeCongestion(edge);
-    const color = priceColor(price);
-    const width = 2 + cong * 5;
-    let alpha = 0.5 + cong * 0.5;
-
-    if (isAgentHovered && !hoveredEdgeKeys.has(edge.key)) alpha *= 0.1;
-
-    // Highlight hovered edge
-    if (hoveredEdge && hoveredEdge.key === edge.key && !isAgentHovered) {
-      ctx.beginPath(); ctx.moveTo(na.x, na.y); ctx.lineTo(nb.x, nb.y);
-      ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.06;
-      ctx.lineWidth = width + 14; ctx.lineCap = 'round'; ctx.stroke();
-    }
-
-    ctx.beginPath(); ctx.moveTo(na.x, na.y); ctx.lineTo(nb.x, nb.y);
-    ctx.strokeStyle = color; ctx.globalAlpha = alpha;
-    ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.stroke();
-    ctx.globalAlpha = 1;
-  }
-
-  // ── Walkthrough-specific rendering ──
-  if (mode === 'walkthrough' && wtAgent) {
-    const a = wtAgent;
-    const pathNodes = a.route.path;
-
-    if (wtStep >= 1) {
-      // Show origin and destination
-      drawOriginMarker(nodes[a.origin], a.color, 0.8);
-      drawDestMarker(nodes[a.dest], a.color, 0.8);
-      drawLabel(nodes[a.origin].x + 12, nodes[a.origin].y - 8, 'ORIGIN', a.color);
-      drawLabel(nodes[a.dest].x + 12, nodes[a.dest].y - 8, 'DEST', a.color);
-    }
-
-    if (wtStep >= 2) {
-      // Show the calculated route with token purchase indicators
-      drawRoute(pathNodes, a.color, 3, 0.85, true, wtStep >= 3, a.tokens);
-    }
-
-    if (wtStep >= 1) {
-      // Draw agent at origin or current position
-      const pos = wtStep < 3 ? nodes[a.origin] : (agentPos(a) || nodes[a.origin]);
-      drawAgentDot(pos.x, pos.y, a.color, 6, true);
-      drawLabel(pos.x + 10, pos.y - 8, `Agent #${a.id}`, a.color);
-    }
-
-    if (wtStep >= 4 && wtAltRoutes.length > 0) {
-      // Show alternative routes
-      const altColors = ['#38bdf8', '#a78bfa'];
-      for (let i = 0; i < wtAltRoutes.length; i++) {
-        const alt = wtAltRoutes[i];
-        const ac = altColors[i % altColors.length];
-        // Dashed alternative
-        ctx.setLineDash([6, 4]);
-        drawRoute(alt.path, ac, 2, 0.4, true, false, null);
-        ctx.setLineDash([]);
-
-        // Cost label at midpoint of alt route
-        const midIdx = Math.floor(alt.path.length / 2);
-        const mn = nodes[alt.path[midIdx]];
-        const altCost = alt.cost;
-        drawLabel(mn.x + 10, mn.y - 12, `alt: ${altCost.toFixed(1)}`, ac);
-      }
-
-      // Show original route cost
-      const origMid = Math.floor(pathNodes.length / 2);
-      const omn = nodes[pathNodes[origMid]];
-      drawLabel(omn.x + 10, omn.y + 16, `current: ${a.totalCost.toFixed(1)}`, a.color);
-    }
-  }
-
-  // ── Agent routes (simulation mode or always-on) ──
-  if (mode === 'simulate') {
-    for (const agent of agents) {
-      const isHov = hoveredAgent && hoveredAgent.id === agent.id;
-      const dimmed = isAgentHovered && !isHov;
-      if (dimmed) continue;
-
-      const pathNodes = agent.route.path;
-      const futureNodes = pathNodes.slice(agent.pathIndex);
-
-      if (isHov) {
-        // Full route glow
-        drawRoute(futureNodes, agent.color, 3.5, 0.85, true, true, agent.tokens.slice(agent.pathIndex));
-
-        // Traversed path (dashed)
-        if (agent.pathIndex > 0) {
-          const pastNodes = pathNodes.slice(0, agent.pathIndex + 1);
-          ctx.setLineDash([4, 4]);
-          ctx.beginPath();
-          ctx.globalAlpha = 0.2; ctx.strokeStyle = agent.color; ctx.lineWidth = 1.5;
-          for (let i = 0; i < pastNodes.length; i++) {
-            const n = nodes[pastNodes[i]];
-            if (i === 0) ctx.moveTo(n.x, n.y); else ctx.lineTo(n.x, n.y);
-          }
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.globalAlpha = 1;
-        }
-
-        // Origin + dest
-        drawOriginMarker(nodes[agent.origin], agent.color, 0.7);
-        drawDestMarker(nodes[agent.dest], agent.color, 0.7);
+  function genTrip() {
+    let origin, dest, guard = 0;
+    do {
+      if (rng() < 0.55) { // center-biased commute
+        const center = centerIds[Math.floor(rng() * centerIds.length)];
+        const other = Math.floor(rng() * city.nodes.length);
+        if (rng() < 0.5) { origin = other; dest = center; } else { origin = center; dest = other; }
       } else {
-        // Subtle route line for non-hovered agents
-        ctx.beginPath();
-        ctx.globalAlpha = 0.15; ctx.strokeStyle = agent.color; ctx.lineWidth = 2;
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        for (let i = 0; i < futureNodes.length; i++) {
-          const n = nodes[futureNodes[i]];
-          if (i === 0) ctx.moveTo(n.x, n.y); else ctx.lineTo(n.x, n.y);
-        }
-        ctx.stroke(); ctx.globalAlpha = 1;
+        origin = Math.floor(rng() * city.nodes.length);
+        dest = Math.floor(rng() * city.nodes.length);
       }
+    } while ((origin === dest || manhattan(origin, dest) < 3) && ++guard < 60);
+    return { origin, dest, prefs: pickPrefs(), freeflow: freeflowTime(city, origin, dest) };
+  }
+
+  return {
+    rng, // used for spawn-count fractional draws (shared → identical across worlds)
+    trip(i) { while (trips.length <= i) trips.push(genTrip()); return trips[i]; },
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// WORLD — one simulated city under one pricing policy
+// ═══════════════════════════════════════════════════════════════════════════
+
+class World {
+  constructor(def, city, seed) {
+    this.def = def;
+    this.policy = def.id;
+    this.city = city;
+    this.seed = seed;
+    this.reset();
+  }
+
+  reset() {
+    this.rng = mulberry32((this.seed || 1) ^ 0x2545F491);
+    this.seq = 0;
+    this.agents = [];
+    this.occ = new Float64Array(this.city.edges.length);       // physical load
+    this.snapOcc = new Float64Array(this.city.edges.length);   // lagged "traffic report"
+    this.tokens = this.city.edges.map(() => ({}));             // window → sold (market)
+    this.completed = [];
+    this.reroutes = 0;
+    this.delayRoll = null;   // rolling avg of duration/freeflow
+    this.delayHist = [];
+    this.congHist = [];
+    this.paidSum = 0;
+  }
+
+  k() { return (typeof this.kOverride === 'number') ? this.kOverride : CFG.K; }
+
+  tokenPrice(edge, w) {
+    const sold = this.tokens[edge.idx][w] || 0;
+    return CFG.BASE_PRICE * edge.len * Math.exp(this.k() * sold / CFG.CAP);
+  }
+  buyToken(edge, w) {
+    const p = this.tokenPrice(edge, w);
+    this.tokens[edge.idx][w] = (this.tokens[edge.idx][w] || 0) + 1;
+    return p;
+  }
+  sellToken(edge, w) {
+    const sold = this.tokens[edge.idx][w] || 0;
+    if (sold <= 0) return 0;
+    this.tokens[edge.idx][w] = sold - 1;
+    return this.tokenPrice(edge, w);
+  }
+
+  slowFactor(edge) {
+    const x = this.occ[edge.idx] / CFG.CAP;
+    return 1 / (1 + CFG.SLOW * x * x);
+  }
+
+  // Estimated traversal time + money + congestion for routing, per policy.
+  // arrTick = estimated tick of arrival at the edge (market anticipates).
+  edgeEstimate(edge, arrTick) {
+    // Routing information: every world sees the periodic "traffic report"
+    // (lagged occupancy — like GPS traffic data). The market ALSO sees token
+    // sales: declared intentions about the future, not just the past.
+    let loadEst, money = 0;
+    if (this.policy === 'market') {
+      const w = Math.floor(arrTick / CFG.WINDOW);
+      loadEst = Math.max(this.tokens[edge.idx][w] || 0, this.snapOcc[edge.idx]);
+      money = this.tokenPrice(edge, w);
+    } else {
+      loadEst = this.snapOcc[edge.idx];
+      if (this.policy === 'cordon' && edge.crossing) money = CFG.CORDON_FEE;
+    }
+    const x = loadEst / CFG.CAP;
+    const dt = (edge.len / CFG.SPEED) * (1 + CFG.SLOW * x * x);
+    return { dt, money, cong: Math.min(x, 1.5) };
+  }
+
+  weight(est, prefs) {
+    return est.dt * prefs.speed * 1.1 + est.money * prefs.cost + est.cong * 2.4 * prefs.comfort;
+  }
+
+  route(start, end, prefs, startTick, penalty) {
+    const N = this.city.nodes.length;
+    const dist = new Float64Array(N).fill(Infinity);
+    const prev = new Int32Array(N).fill(-1);
+    const prevEdge = new Array(N).fill(null);
+    const tArr = new Float64Array(N).fill(startTick);
+    const visited = new Set();
+    dist[start] = 0;
+    const pq = [{ n: start, d: 0 }];
+    while (pq.length) {
+      pq.sort((x, y) => x.d - y.d);
+      const { n: u } = pq.shift();
+      if (visited.has(u)) continue;
+      visited.add(u);
+      if (u === end) break;
+      for (const { node: v, edge } of this.city.adj[u]) {
+        if (visited.has(v)) continue;
+        const est = this.edgeEstimate(edge, tArr[u]);
+        let w = this.weight(est, prefs);
+        if (penalty && penalty[edge.key]) w *= penalty[edge.key];
+        const nd = dist[u] + w;
+        if (nd < dist[v]) {
+          dist[v] = nd; prev[v] = u; prevEdge[v] = edge; tArr[v] = tArr[u] + est.dt;
+          pq.push({ n: v, d: nd });
+        }
+      }
+    }
+    if (dist[end] === Infinity) return null;
+    const path = [], pathEdges = [];
+    let cur = end;
+    while (cur !== start) { path.unshift(cur); pathEdges.unshift(prevEdge[cur]); cur = prev[cur]; }
+    path.unshift(start);
+    return { path, edges: pathEdges, cost: dist[end], eta: tArr[end] };
+  }
+
+  spawn(trip, tick) {
+    const r = this.route(trip.origin, trip.dest, trip.prefs, tick);
+    if (!r) return null;
+    const agent = {
+      id: this.seq++, origin: trip.origin, dest: trip.dest, prefs: trip.prefs,
+      freeflow: trip.freeflow, route: r, pathIndex: 0, progress: 0,
+      paid: 0, startTick: tick, rerouted: false, tokens: [], sinceReroute: 99,
+    };
+    if (this.policy === 'market') this.buyRouteTokens(agent, tick, 0);
+    this.agents.push(agent);
+    return agent;
+  }
+
+  buyRouteTokens(agent, tick, fromIndex) {
+    let t = tick;
+    for (let i = fromIndex; i < agent.route.edges.length; i++) {
+      const edge = agent.route.edges[i];
+      const est = this.edgeEstimate(edge, t);
+      const w = Math.floor(t / CFG.WINDOW);
+      const price = this.buyToken(edge, w);
+      agent.tokens.push({ edge, window: w, price });
+      agent.paid += price;
+      t += est.dt;
     }
   }
 
-  // ── Nodes ──
-  for (const node of nodes) drawNode(node, false, null);
+  recountOcc() {
+    this.occ.fill(0);
+    for (const a of this.agents) {
+      const e = a.route.edges[a.pathIndex];
+      if (e) this.occ[e.idx]++;
+    }
+  }
 
-  // ── Agent dots (simulation) ──
-  if (mode === 'simulate') {
-    for (const agent of agents) {
-      const isHov = hoveredAgent && hoveredAgent.id === agent.id;
-      const dimmed = isAgentHovered && !isHov;
-      const pos = agentPos(agent);
-      if (!pos) continue;
-
-      if (dimmed) {
-        ctx.beginPath(); ctx.arc(pos.x, pos.y, 3, 0, Math.PI * 2);
-        ctx.fillStyle = agent.color; ctx.globalAlpha = 0.1; ctx.fill(); ctx.globalAlpha = 1;
+  moveAgents(tick, onEvent) {
+    for (let i = this.agents.length - 1; i >= 0; i--) {
+      const a = this.agents[i];
+      if (a.pathIndex >= a.route.path.length - 1) {
+        const dur = tick - a.startTick;
+        const ratio = dur / Math.max(a.freeflow, 1);
+        this.completed.push({ dur, ratio, paid: a.paid });
+        this.paidSum += a.paid;
+        this.delayRoll = this.rollingDelay();
+        if (onEvent) onEvent(`<span style="color:${this.def.dotColor}">#${a.id} arrived</span> — ×${ratio.toFixed(2)} free-flow, paid ${a.paid.toFixed(1)}`, tick);
+        this.agents.splice(i, 1);
         continue;
       }
-
-      drawAgentDot(pos.x, pos.y, agent.color, isHov ? 6 : 4, isHov);
-
-      if (isHov) {
-        drawLabel(pos.x + 10, pos.y - 8, `#${agent.id}`, agent.color);
+      const edge = a.route.edges[a.pathIndex];
+      a.progress += (CFG.SPEED / edge.len) * this.slowFactor(edge);
+      if (a.progress >= 1) {
+        a.pathIndex++; a.progress = 0; a.sinceReroute++;
+        // cordon toll collected on crossing
+        if (this.policy === 'cordon' && edge.crossing) a.paid += CFG.CORDON_FEE;
+        if (a.pathIndex < a.route.path.length - 1 &&
+            a.sinceReroute >= CFG.RR_COOLDOWN &&
+            this.rng() < CFG.RR_PROB) this.maybeReroute(a, tick, onEvent);
       }
     }
   }
+
+  maybeReroute(agent, tick, onEvent) {
+    const thresh = (typeof this.rrOverride === 'number') ? this.rrOverride : CFG.RR_THRESH;
+    const cur = agent.route.path[agent.pathIndex];
+    // estimate remaining generalized cost of current route
+    let remCost = 0, t = tick;
+    for (let i = agent.pathIndex; i < agent.route.edges.length; i++) {
+      const est = this.edgeEstimate(agent.route.edges[i], t);
+      remCost += this.weight(est, agent.prefs);
+      t += est.dt;
+    }
+    const alt = this.route(cur, agent.dest, agent.prefs, tick);
+    if (!alt || remCost <= 0) return;
+    const savings = (remCost - alt.cost) / remCost;
+    if (savings <= thresh) return;
+
+    if (this.policy === 'market') {
+      let refund = 0;
+      for (let i = agent.pathIndex; i < agent.tokens.length; i++) {
+        refund += this.sellToken(agent.tokens[i].edge, agent.tokens[i].window);
+      }
+      agent.tokens = agent.tokens.slice(0, agent.pathIndex);
+      agent.paid -= refund;
+    }
+    agent.route = { path: [cur, ...alt.path.slice(1)], edges: alt.edges, cost: alt.cost };
+    agent.pathIndex = 0; agent.progress = 0; agent.sinceReroute = 0;
+    agent.rerouted = true; this.reroutes++;
+    if (this.policy === 'market') this.buyRouteTokens(agent, tick, 0);
+    if (onEvent) onEvent(`<span style="color:var(--w-cordon)">#${agent.id} rerouted</span> (${(savings * 100).toFixed(0)}% saved)`, tick);
+  }
+
+  gcTokens(tick) {
+    const win = Math.floor(tick / CFG.WINDOW);
+    for (const t of this.tokens) for (const w in t) if (+w < win - 2) delete t[w];
+  }
+
+  rollingDelay() {
+    const n = Math.min(this.completed.length, 40);
+    if (!n) return null;
+    let s = 0;
+    for (let i = this.completed.length - n; i < this.completed.length; i++) s += this.completed[i].ratio;
+    return s / n;
+  }
+
+  congShare() {
+    let c = 0;
+    for (let i = 0; i < this.occ.length; i++) if (this.occ[i] / CFG.CAP > 0.8) c++;
+    return c / this.occ.length;
+  }
+
+  avgPaid() {
+    return this.completed.length ? this.paidSum / this.completed.length : 0;
+  }
+
+  tick(tick, batch, onEvent) {
+    for (const trip of batch) this.spawn(trip, tick);
+    this.recountOcc();
+    this.moveAgents(tick, onEvent);
+    this.recountOcc();
+    if (tick % 5 === 0) this.snapOcc.set(this.occ);   // traffic report refresh
+    if (this.policy === 'market') this.gcTokens(tick);
+  }
+
+  pushHistory() {
+    this.delayHist.push(this.delayRoll);
+    this.congHist.push(this.congShare());
+    if (this.delayHist.length > CFG.HIST_MAX) { this.delayHist.shift(); this.congHist.shift(); }
+  }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// WALKTHROUGH
-// ═══════════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════════
+// RENDERING — a network panel drawn into any canvas
+// ═══════════════════════════════════════════════════════════════════════════
 
+function lerp3(a, b, t) {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+function rgb(c, alpha) { return `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${alpha})`; }
+
+// congestion ramp: recessive slate → amber → hot red
+const RAMP_LO = [56, 70, 92], RAMP_MID = [201, 133, 0], RAMP_HI = [235, 84, 84];
+function rampColor(x) {
+  x = Math.max(0, Math.min(x, 1));
+  return x < 0.5 ? lerp3(RAMP_LO, RAMP_MID, x * 2) : lerp3(RAMP_MID, RAMP_HI, (x - 0.5) * 2);
+}
+
+function fitCanvas(cv) {
+  const r = cv.getBoundingClientRect();
+  const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+  if (cv.width !== w * devicePixelRatio || cv.height !== h * devicePixelRatio) {
+    cv.width = w * devicePixelRatio; cv.height = h * devicePixelRatio;
+  }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  return { ctx, w, h };
+}
+
+function makeProjector(city, w, h, pad) {
+  const gw = CFG.COLS - 1, gh = CFG.ROWS - 1;
+  const s = Math.min((w - pad * 2) / gw, (h - pad * 2) / gh);
+  const ox = (w - s * gw) / 2, oy = (h - s * gh) / 2;
+  return (n) => ({ x: ox + n.gx * s, y: oy + n.gy * s, s });
+}
+
+function drawWorld(world, cv, opts = {}) {
+  const { ctx, w, h } = fitCanvas(cv);
+  ctx.clearRect(0, 0, w, h);
+  const city = world.city;
+  const P = makeProjector(city, w, h, opts.pad || 26);
+  const pos = city.nodes.map(P);
+
+  // cordon zone (cordon panel only)
+  if (opts.showCordon) {
+    let minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
+    for (const id of city.cordon) {
+      const p = pos[id];
+      minx = Math.min(minx, p.x); maxx = Math.max(maxx, p.x);
+      miny = Math.min(miny, p.y); maxy = Math.max(maxy, p.y);
+    }
+    const m = 17;
+    ctx.beginPath();
+    ctx.roundRect(minx - m, miny - m, maxx - minx + m * 2, maxy - miny + m * 2, 14);
+    ctx.fillStyle = 'rgba(201,133,0,0.045)';
+    ctx.fill();
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = 'rgba(201,133,0,0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = '600 8px "IBM Plex Mono", monospace';
+    ctx.fillStyle = 'rgba(201,133,0,0.75)';
+    ctx.fillText('CORDON — fee ' + CFG.CORDON_FEE.toFixed(1), minx - m + 6, miny - m - 5);
+  }
+
+  // edges — colored by physical congestion
+  for (const e of city.edges) {
+    const a = pos[e.a], b = pos[e.b];
+    const x = world.occ[e.idx] / CFG.CAP;
+    const c = rampColor(x);
+    const hot = Math.max(0, Math.min((x - 0.45) * 1.6, 1));
+    // heat halo for congested edges
+    if (hot > 0.02) {
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = rgb(c, 0.14 * hot);
+      ctx.lineWidth = 9 + x * 6;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = rgb(c, 0.55 + Math.min(x, 1) * 0.45);
+    ctx.lineWidth = 1.6 + Math.min(x, 1.4) * 3.4;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    // hovered edge ring
+    if (opts.hoverEdge === e) {
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = 'rgba(230,237,243,0.12)';
+      ctx.lineWidth = 12;
+      ctx.stroke();
+    }
+  }
+
+  // nodes
+  for (const n of city.nodes) {
+    const p = pos[n.id];
+    ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#2a3646';
+    ctx.fill();
+  }
+
+  // custom layer (walkthrough etc.)
+  if (opts.layer) opts.layer(ctx, pos, P);
+
+  // agents
+  const dotColor = opts.dotColor || world.def.dotColor;
+  for (const a of world.agents) {
+    if (a.pathIndex >= a.route.path.length - 1) continue;
+    const pa = pos[a.route.path[a.pathIndex]], pb = pos[a.route.path[a.pathIndex + 1]];
+    const x = pa.x + (pb.x - pa.x) * a.progress, y = pa.y + (pb.y - pa.y) * a.progress;
+    const col = opts.agentColor ? opts.agentColor(a) : dotColor;
+    ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = col + '26';
+    ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = col;
+    ctx.fill();
+  }
+  return { pos, P };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CHARTS — line chart with direct end labels + crosshair
+// ═══════════════════════════════════════════════════════════════════════════
+
+const chartHover = { delay: null, cong: null };
+
+function drawChart(cv, tipEl, key, seriesList, opts) {
+  const { ctx, w, h } = fitCanvas(cv);
+  ctx.clearRect(0, 0, w, h);
+  const padL = 4, padR = 52, padT = 8, padB = 14;
+  const pw = w - padL - padR, ph = h - padT - padB;
+  const n = Math.max(...seriesList.map(s => s.data.length));
+  if (n < 2) {
+    ctx.font = '10px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#57616e';
+    ctx.fillText('awaiting data…', padL + 4, padT + 16);
+    return;
+  }
+  let max = opts.minMax;
+  for (const s of seriesList) for (const v of s.data) if (v != null && v > max) max = v;
+  max *= 1.08;
+  const min = opts.min || 0;
+  const X = i => padL + (i / (CFG.HIST_MAX - 1)) * pw;
+  const Y = v => padT + ph - ((v - min) / (max - min)) * ph;
+
+  // reference line
+  if (opts.ref != null && opts.ref >= min && opts.ref <= max) {
+    ctx.beginPath(); ctx.moveTo(padL, Y(opts.ref)); ctx.lineTo(padL + pw, Y(opts.ref));
+    ctx.strokeStyle = '#1c2531'; ctx.lineWidth = 1; ctx.setLineDash([3, 4]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.font = '8px "IBM Plex Mono", monospace'; ctx.fillStyle = '#57616e';
+    ctx.fillText(opts.refLabel || '', padL + 2, Y(opts.ref) - 3);
+  }
+  // top gridline value
+  ctx.font = '8px "IBM Plex Mono", monospace'; ctx.fillStyle = '#57616e';
+  ctx.fillText(opts.fmt(max), padL + 2, padT + 7);
+
+  // series
+  const ends = [];
+  for (const s of seriesList) {
+    ctx.beginPath();
+    let started = false, lastX = null, lastY = null;
+    for (let i = 0; i < s.data.length; i++) {
+      const v = s.data[i];
+      if (v == null) continue;
+      const x = X(i + (CFG.HIST_MAX - s.data.length)), y = Y(v);
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+      lastX = x; lastY = y;
+    }
+    ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+    if (lastX != null) ends.push({ y: lastY, color: s.color, label: s.label, v: s.data[s.data.length - 1] });
+  }
+  // direct end labels, collision-nudged
+  ends.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 11) ends[i].y = ends[i - 1].y + 11;
+  ctx.font = '600 9px "IBM Plex Mono", monospace';
+  for (const e of ends) {
+    ctx.fillStyle = e.color;
+    ctx.fillText(e.label + ' ' + opts.fmt(e.v), padL + pw + 4, Math.max(padT + 7, Math.min(e.y + 3, padT + ph)));
+  }
+
+  // crosshair + tooltip
+  const hov = chartHover[key];
+  if (hov != null) {
+    const i = Math.round(((hov - padL) / pw) * (CFG.HIST_MAX - 1));
+    const x = X(Math.max(0, Math.min(i, CFG.HIST_MAX - 1)));
+    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph);
+    ctx.strokeStyle = 'rgba(230,237,243,0.18)'; ctx.lineWidth = 1; ctx.stroke();
+    let html = '';
+    for (const s of seriesList) {
+      const off = CFG.HIST_MAX - s.data.length;
+      const v = s.data[i - off];
+      if (v == null) continue;
+      html += `<div class="row"><span class="chip" style="background:${s.color}"></span>${s.label}<b>${opts.fmt(v)}</b></div>`;
+    }
+    if (html) {
+      tipEl.innerHTML = html;
+      tipEl.style.display = 'block';
+      const tw = tipEl.offsetWidth;
+      tipEl.style.left = Math.min(x + 10, w - tw - 4) + 'px';
+      tipEl.style.top = '6px';
+    } else tipEl.style.display = 'none';
+  } else tipEl.style.display = 'none';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// COMPARE MODE — conductor
+// ═══════════════════════════════════════════════════════════════════════════
+
+const CMP = {
+  city: null, demand: null, worlds: [], t: 0, tripPtr: 0,
+  rushUntil: -1, canvases: [], hover: null, // {world, edge}
+};
+
+function demandLevel() { return parseInt(document.getElementById('ctrl-demand').value) / 10; }
+
+function lambda(t, rushUntil) {
+  const wave = 0.55 + 0.95 * Math.pow(Math.sin(t / 45), 2);
+  let l = demandLevel() * CFG.DEMAND_SCALE * wave;
+  if (rushUntil != null && t < rushUntil) {
+    const k = (rushUntil - t) / 90;
+    l += demandLevel() * CFG.DEMAND_SCALE * 1.1 * Math.sin(Math.PI * Math.min(k, 1));
+  }
+  return l;
+}
+
+function cmpReset(newSeed) {
+  if (newSeed) SEED = (SEED * 1664525 + 1013904223) >>> 0;
+  CMP.city = buildCity(SEED);
+  CMP.demand = makeDemand(SEED, CMP.city);
+  CMP.worlds = WORLD_DEFS.map((d, i) => new World(d, CMP.city, SEED + i * 7919));
+  CMP.t = 0; CMP.tripPtr = 0; CMP.rushUntil = -1;
+  document.getElementById('foot-status').textContent = (RUN.running ? 'running' : 'paused') + ' · seed ' + SEED;
+  buildPanels();
+  updateKPIs(); updateVerdict(); drawAll();
+  // mechanism shares the city
+  mechReset();
+}
+
+function cmpTick() {
+  const lam = lambda(CMP.t, CMP.rushUntil);
+  let n = Math.floor(lam);
+  if (CMP.demand.rng() < lam - n) n++;
+  const batch = [];
+  for (let k = 0; k < n; k++) batch.push(CMP.demand.trip(CMP.tripPtr++));
+  for (const w of CMP.worlds) w.tick(CMP.t, batch, null);
+  CMP.t++;
+  if (CMP.t % CFG.HIST_EVERY === 0) for (const w of CMP.worlds) w.pushHistory();
+  if (CMP.t % 5 === 0) updateKPIs();
+  if (CMP.t % 24 === 0) updateVerdict();
+}
+
+function buildPanels() {
+  const lab = document.getElementById('lab');
+  // remove old panels, keep intro
+  for (const el of [...lab.querySelectorAll('.world-panel')]) el.remove();
+  CMP.canvases = [];
+  const intro = document.getElementById('intro');
+  WORLD_DEFS.forEach((d, i) => {
+    const p = document.createElement('div');
+    p.className = 'world-panel';
+    p.innerHTML = `
+      <div class="panel-head">
+        <div class="panel-title">
+          <span class="dot" style="background:${d.color}"></span>
+          <h2>${d.name}</h2>
+          <span class="tagline">${d.tagline}</span>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><div class="v" id="kpi-delay-${d.id}">—</div><div class="k">trip delay ×</div></div>
+          <div class="kpi"><div class="v" id="kpi-done-${d.id}">0</div><div class="k">arrived</div></div>
+          <div class="kpi"><div class="v" id="kpi-paid-${d.id}">—</div><div class="k">avg paid</div></div>
+        </div>
+      </div>
+      <div class="canvas-wrap"><canvas data-world="${i}"></canvas></div>`;
+    lab.insertBefore(p, intro);
+    const cv = p.querySelector('canvas');
+    CMP.canvases.push(cv);
+    cv.addEventListener('mousemove', e => cmpHover(e, i, cv));
+    cv.addEventListener('mouseleave', () => { CMP.hover = null; hideTooltip(); });
+  });
+}
+
+function updateKPIs() {
+  for (const w of CMP.worlds) {
+    const d = w.delayRoll;
+    const el = document.getElementById('kpi-delay-' + w.def.id);
+    el.textContent = d ? '×' + d.toFixed(2) : '—';
+    el.style.color = d == null ? '' : d < 1.35 ? 'var(--good)' : d < 1.9 ? 'var(--w-cordon)' : 'var(--bad)';
+    document.getElementById('kpi-done-' + w.def.id).textContent = w.completed.length;
+    document.getElementById('kpi-paid-' + w.def.id).textContent =
+      w.policy === 'none' ? 'free' : (w.completed.length ? w.avgPaid().toFixed(1) : '—');
+  }
+  document.getElementById('demand-note').innerHTML =
+    `Trips requested: <b>${CMP.tripPtr.toLocaleString()}</b> — identical in all three cities.`;
+}
+
+function updateVerdict() {
+  const [wn, wc, wm] = CMP.worlds;
+  const hero = document.getElementById('verdict-hero');
+  const sub = document.getElementById('verdict-sub');
+  const minor = document.getElementById('verdict-minor');
+  if (!wn.delayRoll || !wm.delayRoll || wn.completed.length < 15 || wm.completed.length < 15) {
+    hero.textContent = '—';
+    sub.textContent = CMP.t > 0 ? 'Gathering data — trips are still completing…' : 'Run the experiment to gather data.';
+    minor.textContent = '';
+    return;
+  }
+  const exN = wn.delayRoll - 1, exM = wm.delayRoll - 1;
+  const pct = exN > 0.02 ? Math.round((1 - exM / exN) * 100) : 0;
+  if (pct > 2) {
+    hero.textContent = '−' + pct + '% delay';
+    sub.innerHTML = `The <b style="color:var(--w-market)">precision market</b> cuts congestion delay by ${pct}% vs the free-for-all, right now.`;
+  } else if (pct < -2) {
+    hero.textContent = '+' + (-pct) + '% delay';
+    sub.innerHTML = `The market is currently <b>slower</b> than the free-for-all — watch the next rush.`;
+  } else {
+    hero.textContent = '≈ even';
+    sub.textContent = 'Demand is light — pricing has little to price. Try a rush hour.';
+  }
+  let mtxt = '';
+  if (wc.delayRoll) {
+    const exC = wc.delayRoll - 1;
+    const pc = exN > 0.02 ? Math.round((1 - exC / exN) * 100) : 0;
+    mtxt += `Cordon zone: <b>${pc >= 0 ? '−' : '+'}${Math.abs(pc)}%</b> delay vs free-for-all, avg fee <b>${wc.avgPaid().toFixed(1)}</b>.`;
+  }
+  mtxt += ` Market avg paid: <b>${wm.avgPaid().toFixed(1)}</b>.`;
+  minor.innerHTML = mtxt;
+}
+
+function cmpHover(e, wi, cv) {
+  const world = CMP.worlds[wi];
+  if (!world) return;
+  const rect = cv.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const P = makeProjector(world.city, rect.width, rect.height, 26);
+  const pos = world.city.nodes.map(P);
+  let best = null, bd = 11;
+  for (const ed of world.city.edges) {
+    const a = pos[ed.a], b = pos[ed.b];
+    const d = ptSegDist(mx, my, a.x, a.y, b.x, b.y);
+    if (d < bd) { bd = d; best = ed; }
+  }
+  if (!best) { CMP.hover = null; hideTooltip(); return; }
+  CMP.hover = { world: wi, edge: best };
+  const occ = world.occ[best.idx];
+  const sf = world.slowFactor(best);
+  let rows = `
+    <div class="stat-row"><span class="stat-label">Occupancy</span><span class="stat-value">${occ} / ${CFG.CAP}</span></div>
+    <div class="stat-row"><span class="stat-label">Traffic speed</span><span class="stat-value">×${sf.toFixed(2)} free-flow</span></div>`;
+  if (world.policy === 'market') {
+    const w = Math.floor(CMP.t / CFG.WINDOW);
+    rows += `<div class="stat-row"><span class="stat-label">Price this window</span><span class="stat-value">${world.tokenPrice(best, w).toFixed(2)}</span></div>
+             <div class="stat-row"><span class="stat-label">Tokens sold (w${w})</span><span class="stat-value">${world.tokens[best.idx][w] || 0}</span></div>`;
+  } else if (world.policy === 'cordon' && best.crossing) {
+    rows += `<div class="stat-row"><span class="stat-label">Cordon crossing</span><span class="stat-value" style="color:var(--w-cordon)">fee ${CFG.CORDON_FEE.toFixed(1)}</span></div>`;
+  } else if (world.policy === 'none') {
+    rows += `<div class="stat-row"><span class="stat-label">Price</span><span class="stat-value">free</span></div>`;
+  }
+  showTooltip(e.clientX, e.clientY,
+    `<div class="tt-title" style="color:${world.def.dotColor}">${world.def.name} — segment</div>` + rows);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// MECHANISM MODE — single market world + walkthrough + rich tooltips
+// ═══════════════════════════════════════════════════════════════════════════
+
+const MECH = {
+  world: null, t: 0, tripPtr: 0, hoverAgent: null, hoverEdge: null,
+  wtStep: 0, wtAgent: null, wtAlts: [], inWalkthrough: true,
+  agentColors: ['#6da7ec','#e87ba4','#2fbd8a','#eda100','#38bdf8','#fb923c','#9085e9','#2dd4bf','#e66767','#4ade80','#d55181','#facc15'],
+};
+
+function mechReset() {
+  MECH.world = new World(WORLD_DEFS[2], CMP.city, SEED ^ 0xBEEF);
+  MECH.world.kOverride = parseInt(document.getElementById('ctrl-steep').value) / 100;
+  MECH.world.rrOverride = parseInt(document.getElementById('ctrl-reroute').value) / 100;
+  MECH.t = 0; MECH.tripPtr = 0;
+  MECH.demand = makeDemand(SEED ^ 0x5f3759df, CMP.city);
+  document.getElementById('event-log').innerHTML = '';
+  startWalkthrough();
+}
+
+function mechLogEvent(msg, t) {
+  const log = document.getElementById('event-log');
+  const d = document.createElement('div');
+  d.className = 'event';
+  d.innerHTML = `<span>t=${t}</span> ${msg}`;
+  log.prepend(d);
+  while (log.children.length > 40) log.removeChild(log.lastChild);
+}
+
+function mechTick() {
+  if (MECH.inWalkthrough) return;
+  const lam = lambda(MECH.t, MECH.rushUntil) * 0.9;
+  let n = Math.floor(lam);
+  if (MECH.demand.rng() < lam - n) n++;
+  const batch = [];
+  for (let k = 0; k < n; k++) batch.push(MECH.demand.trip(MECH.tripPtr++));
+  MECH.world.tick(MECH.t, batch, mechLogEvent);
+  MECH.t++;
+  if (MECH.t % 4 === 0) mechStats();
+}
+
+function mechStats() {
+  const w = MECH.world;
+  document.getElementById('m-tick').textContent = MECH.t;
+  document.getElementById('m-window').textContent = Math.floor(MECH.t / CFG.WINDOW);
+  document.getElementById('m-agents').textContent = w.agents.length;
+  document.getElementById('m-completed').textContent = w.completed.length;
+  document.getElementById('m-reroutes').textContent = w.reroutes;
+  const d = w.delayRoll;
+  const de = document.getElementById('m-delay');
+  de.textContent = d ? '×' + d.toFixed(2) : '—';
+  de.className = 'stat-value ' + (d == null ? '' : d < 1.35 ? 'good' : d < 1.9 ? 'warn' : 'bad');
+  document.getElementById('m-paid').textContent = w.completed.length ? w.avgPaid().toFixed(2) : '—';
+  let tc = 0;
+  for (let i = 0; i < w.occ.length; i++) tc += Math.min(w.occ[i] / CFG.CAP, 1);
+  const avg = tc / w.occ.length;
+  const ce = document.getElementById('m-cong');
+  ce.textContent = (avg * 100).toFixed(0) + '%';
+  ce.className = 'stat-value ' + (avg < 0.25 ? 'good' : avg < 0.5 ? 'warn' : 'bad');
+  const win = Math.floor(MECH.t / CFG.WINDOW);
+  let mn = Infinity, mx = 0;
+  for (const e of w.city.edges) { const p = w.tokenPrice(e, win); mn = Math.min(mn, p); mx = Math.max(mx, p); }
+  document.getElementById('m-spread').textContent = mn.toFixed(2) + ' — ' + mx.toFixed(2);
+}
+
+// ── walkthrough ──
 const WT_STEPS = [
   {
     title: 'An agent sets a destination',
-    body: `An agent enters the network with an <strong>origin</strong> and <strong>destination</strong>. It also carries preferences — how much it values <strong>speed</strong>, <strong>cost</strong>, and <strong>comfort</strong>. These weights are unique to each agent and shape every routing decision it makes.`,
+    body: `An agent enters the network with an <strong>origin</strong> and <strong>destination</strong>, and carries preferences — how much it values <strong>speed</strong>, <strong>money</strong>, and <strong>comfort</strong>. These weights are unique to each agent and shape every routing decision it makes.`,
   },
   {
-    title: 'The shortest weighted path is calculated',
-    body: `The agent runs a routing algorithm (Dijkstra's) across the network. The cost of each road segment depends on <strong>distance</strong>, the current <strong>token price</strong> on that segment's bonding curve, and <strong>projected congestion</strong> at the time of arrival — all weighted by the agent's preferences. The result is a path that's optimal <em>for this specific agent</em>.`,
+    title: 'The best path is computed — for this agent',
+    body: `The agent runs Dijkstra's algorithm across the network. Each segment's cost blends <strong>projected travel time</strong>, the current <strong>token price</strong> on that segment's bonding curve, and <strong>anticipated congestion</strong> at the moment it expects to arrive — all weighted by this agent's preferences. Another agent would get a different optimal path.`,
   },
   {
     title: 'Time-gated access tokens are purchased',
-    body: `For each segment on the planned route, the agent purchases an <strong>access token</strong> from that segment's bonding curve — not for the current time, but for the <strong>future time window</strong> when it expects to arrive. Each purchase pushes the price up for the next buyer. The colored pips on each segment show projected congestion at the agent's estimated arrival time.`,
+    body: `For each segment on the route, the agent buys an <strong>access token</strong> — not for now, but for the <strong>future time window</strong> when it expects to arrive there. Each purchase pushes that window's price up the bonding curve for the next buyer. The pips on the route show projected congestion at estimated arrival.`,
   },
   {
-    title: 'Rerouting when conditions change',
-    body: `As the agent travels, other agents are buying tokens too — congestion dynamics shift. If the agent detects that its remaining route has become expensive, it can <strong>sell its tokens back</strong> to the bonding curve and <strong>atomically purchase</strong> an alternative route. The dashed lines show alternatives with their costs. This is the self-organizing mechanism: price signals push agents toward equilibrium without central coordination.`,
+    title: 'Prices change — agents reroute',
+    body: `Other agents keep buying tokens; conditions shift. If the remaining route becomes expensive, the agent can <strong>sell its tokens back</strong> to the curve and atomically buy an alternative (dashed). This is the load-balancing mechanism: <strong>anticipatory price signals</strong> spread demand across space <em>and</em> time, with no central dispatcher.`,
   },
 ];
 
-function initWalkthrough() {
-  // Create a walkthrough agent with a nice long route across the grid
-  const origin = 2; // top-left area
-  const dest = GRID_COLS * (GRID_ROWS - 1) + GRID_COLS - 3; // bottom-right area
+function startWalkthrough() {
+  MECH.inWalkthrough = true;
+  document.getElementById('walkthrough').classList.remove('hidden');
+  const w = MECH.world;
   const prefs = { speed: 0.4, cost: 0.35, comfort: 0.25 };
-
-  wtAgent = createAgent(origin, dest, prefs);
-  if (!wtAgent) {
-    // Fallback if pathfinding fails
-    wtAgent = createAgent(0, nodes.length - 1, prefs);
-  }
-  if (wtAgent) wtAgent.color = '#818cf8';
-  wtStep = 0;
-  wtAltRoutes = [];
+  const origin = 2, dest = CFG.COLS * (CFG.ROWS - 1) + CFG.COLS - 3;
+  const trip = { origin, dest, prefs, freeflow: freeflowTime(w.city, origin, dest) };
+  MECH.wtAgent = w.spawn(trip, 0) || w.spawn({ ...trip, origin: 0, dest: w.city.nodes.length - 1 }, 0);
   showWtStep(0);
 }
 
 function showWtStep(step) {
-  wtStep = step;
-  const card = document.getElementById('wt-card');
+  MECH.wtStep = step;
   const s = WT_STEPS[step];
   document.getElementById('wt-step-ind').textContent = `Step ${step + 1} of ${WT_STEPS.length}`;
   document.getElementById('wt-title').textContent = s.title;
   document.getElementById('wt-body').innerHTML = s.body;
+  document.getElementById('wt-next').textContent = step === WT_STEPS.length - 1 ? 'Run market →' : 'Next';
 
-  const nextBtn = document.getElementById('wt-next');
-  if (step === WT_STEPS.length - 1) {
-    nextBtn.textContent = 'Run simulation →';
-  } else {
-    nextBtn.textContent = 'Next';
-  }
-
-  // Step 3: show congestion on route
-  if (step === 3) {
-    // Artificially add some congestion to the agent's forward path to make it interesting
-    if (wtAgent && wtAgent.tokens.length > 2) {
-      for (let i = 1; i < Math.min(4, wtAgent.tokens.length); i++) {
-        const t = wtAgent.tokens[i];
-        t.edge.tokensSold[t.window] = (t.edge.tokensSold[t.window] || 0) + 4;
+  const w = MECH.world, a = MECH.wtAgent;
+  if (step === 3 && a) {
+    // artificially congest the forward path so alternatives appear
+    for (let i = 1; i < Math.min(4, a.tokens.length); i++) {
+      const t = a.tokens[i];
+      w.tokens[t.edge.idx][t.window] = (w.tokens[t.edge.idx][t.window] || 0) + 4;
+    }
+    const penalty = {};
+    for (const e of a.route.edges) penalty[e.key] = 3;
+    MECH.wtAlts = [];
+    for (let i = 0; i < 2; i++) {
+      const alt = w.route(a.origin, a.dest, a.prefs, 0, penalty);
+      if (alt) {
+        MECH.wtAlts.push(alt);
+        for (const e of alt.edges) penalty[e.key] = (penalty[e.key] || 1) * 2;
       }
     }
-  }
-
-  // Step 4: compute alternative routes
-  if (step === 4 - 1 && wtAgent) {
-    // Step index is 3 (0-based), show alts
-  }
-  if (step === 3 && wtAgent) {
-    const primaryKeys = new Set(wtAgent.route.edges.map(e => e.key));
-    wtAltRoutes = findAlternativeRoutes(
-      wtAgent.origin, wtAgent.dest, wtAgent.prefs, currentWindow(), primaryKeys, 2
-    );
   } else {
-    wtAltRoutes = [];
+    MECH.wtAlts = [];
   }
-
-  draw();
 }
 
 function endWalkthrough() {
-  mode = 'simulate';
+  MECH.inWalkthrough = false;
   document.getElementById('walkthrough').classList.add('hidden');
-  // Clean up walkthrough state
-  if (wtAgent) {
-    // Sell back walkthrough tokens
-    for (const t of wtAgent.tokens) sellToken(t.edge, t.window);
-  }
-  // Clear any artificial congestion
-  for (const e of edges) e.tokensSold = {};
-  wtAgent = null; wtAltRoutes = [];
-  tick = 0; agents = []; completedTrips = []; totalReroutes = 0; agentIdCounter = 0;
+  const w = MECH.world;
+  if (MECH.wtAgent) for (const t of MECH.wtAgent.tokens) w.sellToken(t.edge, t.window);
+  w.reset();
+  w.kOverride = parseInt(document.getElementById('ctrl-steep').value) / 100;
+  w.rrOverride = parseInt(document.getElementById('ctrl-reroute').value) / 100;
+  MECH.wtAgent = null; MECH.wtAlts = [];
+  MECH.t = 0; MECH.tripPtr = 0;
   document.getElementById('event-log').innerHTML = '';
-  updateStats();
-  draw();
+  mechStats();
+  if (!RUN.running) toggleRun(true);
 }
 
 document.getElementById('wt-next').addEventListener('click', () => {
-  if (wtStep < WT_STEPS.length - 1) {
-    showWtStep(wtStep + 1);
-  } else {
-    endWalkthrough();
-  }
+  if (MECH.wtStep < WT_STEPS.length - 1) showWtStep(MECH.wtStep + 1);
+  else endWalkthrough();
+});
+document.getElementById('wt-skip').addEventListener('click', endWalkthrough);
+document.getElementById('btn-replay-wt').addEventListener('click', () => {
+  MECH.world.reset();
+  MECH.t = 0; MECH.tripPtr = 0;
+  startWalkthrough();
 });
 
-document.getElementById('wt-skip').addEventListener('click', endWalkthrough);
+// ── mechanism drawing (walkthrough layer + agent routes) ──
+function drawMech() {
+  const cv = document.getElementById('mech-canvas');
+  const w = MECH.world;
+  if (!w) return;
+  drawWorld(w, cv, {
+    pad: 46,
+    hoverEdge: MECH.hoverEdge,
+    agentColor: a => MECH.agentColors[a.id % MECH.agentColors.length],
+    layer: (ctx, pos) => {
+      const a = MECH.inWalkthrough ? MECH.wtAgent : MECH.hoverAgent;
+      if (!a) return;
+      const col = MECH.inWalkthrough ? '#6da7ec' : MECH.agentColors[a.id % MECH.agentColors.length];
+      const step = MECH.inWalkthrough ? MECH.wtStep : 3;
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// TOOLTIP
-// ═══════════════════════════════════════════════════════════════════════════════
+      // route line
+      if (step >= 1) {
+        const pathNodes = a.route.path.slice(MECH.inWalkthrough ? 0 : a.pathIndex);
+        ctx.beginPath();
+        for (let i = 0; i < pathNodes.length; i++) {
+          const p = pos[pathNodes[i]];
+          if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        }
+        ctx.strokeStyle = col + '55'; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+        ctx.strokeStyle = col; ctx.lineWidth = 2.6; ctx.globalAlpha = 0.9; ctx.stroke(); ctx.globalAlpha = 1;
+      }
 
-function drawBondingCurveMini(edge, container) {
-  const win = currentWindow();
-  const sold = edge.tokensSold[win] || 0;
-  const price = tokenPrice(edge, win);
-  const cw = 200, ch = 55;
+      // origin / dest markers
+      const po = pos[a.origin], pd = pos[a.dest];
+      ctx.beginPath(); ctx.arc(po.x, po.y, 8, 0, Math.PI * 2);
+      ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.stroke();
+      const s = 9;
+      ctx.beginPath();
+      ctx.moveTo(pd.x, pd.y - s); ctx.lineTo(pd.x + s, pd.y); ctx.lineTo(pd.x, pd.y + s); ctx.lineTo(pd.x - s, pd.y);
+      ctx.closePath(); ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.stroke();
+      ctx.font = '600 9px "IBM Plex Mono", monospace';
+      ctx.fillStyle = col;
+      ctx.fillText('ORIGIN', po.x + 12, po.y - 8);
+      ctx.fillText('DEST', pd.x + 12, pd.y - 8);
 
-  let cv = container.querySelector('.curve-cv');
-  if (!cv) {
-    cv = document.createElement('canvas');
-    cv.className = 'curve-cv';
-    cv.width = cw * 2; cv.height = ch * 2;
-    cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
-    cv.style.marginTop = '6px'; cv.style.borderRadius = '4px'; cv.style.background = '#08080c';
+      // token pips (step 3+)
+      if (step >= 2 && a.tokens.length) {
+        for (let i = (MECH.inWalkthrough ? 0 : a.pathIndex); i < a.tokens.length; i++) {
+          const t = a.tokens[i];
+          const pa = pos[t.edge.a], pb = pos[t.edge.b];
+          const mx = (pa.x + pb.x) / 2, my = (pa.y + pb.y) / 2;
+          const sold = MECH.world.tokens[t.edge.idx][t.window] || 0;
+          const cong = Math.min(sold / CFG.CAP, 1);
+          const cc = rgb(rampColor(cong), 1);
+          ctx.beginPath(); ctx.arc(mx, my, 7.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#07090d'; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
+          ctx.beginPath(); ctx.arc(mx, my, 6.5, 0, Math.PI * 2);
+          ctx.strokeStyle = cc; ctx.lineWidth = 1.8; ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(mx, my, 4.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cong);
+          ctx.lineTo(mx, my); ctx.closePath();
+          ctx.fillStyle = cc; ctx.globalAlpha = 0.5; ctx.fill(); ctx.globalAlpha = 1;
+        }
+      }
+
+      // alternatives (step 4)
+      if (MECH.inWalkthrough && step >= 3 && MECH.wtAlts.length) {
+        const altColors = ['#2dd4bf', '#9085e9'];
+        MECH.wtAlts.forEach((alt, i) => {
+          const ac = altColors[i % altColors.length];
+          ctx.setLineDash([6, 5]);
+          ctx.beginPath();
+          for (let j = 0; j < alt.path.length; j++) {
+            const p = pos[alt.path[j]];
+            if (j === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+          }
+          ctx.strokeStyle = ac; ctx.lineWidth = 1.8; ctx.globalAlpha = 0.65; ctx.stroke();
+          ctx.globalAlpha = 1; ctx.setLineDash([]);
+          const mid = pos[alt.path[Math.floor(alt.path.length / 2)]];
+          ctx.font = '600 9px "IBM Plex Mono", monospace';
+          ctx.fillStyle = ac;
+          ctx.fillText('alt ' + alt.cost.toFixed(1), mid.x + 9, mid.y - 9);
+        });
+      }
+    },
+  });
+}
+
+// ── mechanism hover: agents + edges with bonding curve ──
+const mechCanvas = document.getElementById('mech-canvas');
+mechCanvas.addEventListener('mousemove', e => {
+  if (MECH.inWalkthrough || !MECH.world) return;
+  const rect = mechCanvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const w = MECH.world;
+  const P = makeProjector(w.city, rect.width, rect.height, 46);
+  const pos = w.city.nodes.map(P);
+
+  let bestA = null, bd = 15;
+  for (const a of w.agents) {
+    if (a.pathIndex >= a.route.path.length - 1) continue;
+    const pa = pos[a.route.path[a.pathIndex]], pb = pos[a.route.path[a.pathIndex + 1]];
+    const x = pa.x + (pb.x - pa.x) * a.progress, y = pa.y + (pb.y - pa.y) * a.progress;
+    const d = Math.hypot(mx - x, my - y);
+    if (d < bd) { bd = d; bestA = a; }
   }
+  if (bestA) {
+    MECH.hoverAgent = bestA; MECH.hoverEdge = null;
+    const a = bestA;
+    const col = MECH.agentColors[a.id % MECH.agentColors.length];
+    const ps = `speed ${(a.prefs.speed * 100) | 0} · money ${(a.prefs.cost * 100) | 0} · comfort ${(a.prefs.comfort * 100) | 0}`;
+    showTooltip(e.clientX, e.clientY, `
+      <div class="tt-title" style="color:${col}">Agent #${a.id}</div>
+      <div class="stat-row"><span class="stat-label">Segments left</span><span class="stat-value">${a.route.path.length - 1 - a.pathIndex}</span></div>
+      <div class="stat-row"><span class="stat-label">Paid so far</span><span class="stat-value">${a.paid.toFixed(2)}</span></div>
+      <div class="stat-row"><span class="stat-label">Preferences</span><span class="stat-value" style="font-size:9px">${ps}</span></div>
+      <div class="stat-row"><span class="stat-label">Rerouted</span><span class="stat-value">${a.rerouted ? 'yes' : 'no'}</span></div>`);
+    return;
+  }
+  MECH.hoverAgent = null;
 
+  let bestE = null, be = 12;
+  for (const ed of w.city.edges) {
+    const a = pos[ed.a], b = pos[ed.b];
+    const d = ptSegDist(mx, my, a.x, a.y, b.x, b.y);
+    if (d < be) { be = d; bestE = ed; }
+  }
+  if (bestE) {
+    MECH.hoverEdge = bestE;
+    const win = Math.floor(MECH.t / CFG.WINDOW);
+    const price = w.tokenPrice(bestE, win);
+    const sold = w.tokens[bestE.idx][win] || 0;
+    showTooltip(e.clientX, e.clientY, `
+      <div class="tt-title">Segment ${bestE.key}</div>
+      <div class="stat-row"><span class="stat-label">Price (window ${win})</span><span class="stat-value">${price.toFixed(3)}</span></div>
+      <div class="stat-row"><span class="stat-label">Tokens sold</span><span class="stat-value">${sold} / ${CFG.CAP}</span></div>
+      <div class="stat-row"><span class="stat-label">Physical occupancy</span><span class="stat-value">${w.occ[bestE.idx]} / ${CFG.CAP}</span></div>
+      <div class="tt-section"><div style="font-size:8.5px;color:var(--ink-3);text-transform:uppercase;letter-spacing:1px">Bonding curve</div></div>`);
+    const tt = document.getElementById('tooltip');
+    tt.querySelector('.tt-section').appendChild(bondingCurveCanvas(w, bestE, win));
+  } else {
+    MECH.hoverEdge = null;
+    hideTooltip();
+  }
+});
+mechCanvas.addEventListener('mouseleave', () => { MECH.hoverAgent = null; MECH.hoverEdge = null; hideTooltip(); });
+
+function bondingCurveCanvas(world, edge, win) {
+  const cw = 196, ch = 56;
+  const cv = document.createElement('canvas');
+  cv.width = cw * 2; cv.height = ch * 2;
+  cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+  cv.style.marginTop = '6px'; cv.style.borderRadius = '4px'; cv.style.background = '#07090d';
   const c = cv.getContext('2d');
   c.setTransform(2, 0, 0, 2, 0, 0);
-  c.clearRect(0, 0, cw, ch);
+  const sold = world.tokens[edge.idx][win] || 0;
+  const price = world.tokenPrice(edge, win);
+  const maxT = CFG.CAP * 2;
+  const maxP = CFG.BASE_PRICE * edge.len * Math.exp(world.k() * maxT / CFG.CAP);
+  const pL = 3, pT = 5, pB = 13, pw = cw - 6, ph = ch - pT - pB;
 
-  const maxT = CAPACITY * 2;
-  const maxP = BASE_PRICE * edge.baseCost * Math.exp(BONDING_K * maxT / CAPACITY);
-  const pL = 2, pR = 2, pT = 4, pB = 14;
-  const pw = cw - pL - pR, ph = ch - pT - pB;
-
-  // Curve
   c.beginPath();
   for (let i = 0; i <= pw; i++) {
     const t = (i / pw) * maxT;
-    const p = BASE_PRICE * edge.baseCost * Math.exp(BONDING_K * t / CAPACITY);
+    const p = CFG.BASE_PRICE * edge.len * Math.exp(world.k() * t / CFG.CAP);
     const x = pL + i, y = pT + ph - (p / maxP) * ph;
     if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
   }
-  c.strokeStyle = '#4a4a6a'; c.lineWidth = 1; c.stroke();
+  c.strokeStyle = '#38455a'; c.lineWidth = 1; c.stroke();
 
-  // Fill under curve to sold point
-  if (sold > 0) {
-    c.beginPath();
-    c.moveTo(pL, pT + ph);
-    for (let i = 0; i <= (sold / maxT) * pw; i++) {
-      const t = (i / pw) * maxT;
-      const p = BASE_PRICE * edge.baseCost * Math.exp(BONDING_K * t / CAPACITY);
-      c.lineTo(pL + i, pT + ph - (p / maxP) * ph);
-    }
-    c.lineTo(pL + (sold / maxT) * pw, pT + ph);
-    c.closePath();
-    const ratio = Math.min(sold / CAPACITY, 1);
-    c.fillStyle = ratio < 0.5
-      ? lerp3([52,211,153],[251,191,36], ratio*2).replace('rgb','rgba').replace(')',',0.2)')
-      : lerp3([251,191,36],[251,113,133], (ratio-0.5)*2).replace('rgb','rgba').replace(')',',0.2)');
-    c.fill();
-  }
-
-  // Capacity line
-  const capX = pL + (CAPACITY / maxT) * pw;
+  const capX = pL + (CFG.CAP / maxT) * pw;
   c.beginPath(); c.moveTo(capX, pT); c.lineTo(capX, pT + ph);
-  c.strokeStyle = 'rgba(251,113,133,0.3)'; c.lineWidth = 0.5;
-  c.setLineDash([2,2]); c.stroke(); c.setLineDash([]);
-  c.font = '7px monospace'; c.fillStyle = '#fb7185'; c.globalAlpha = 0.5;
-  c.fillText('cap', capX - 7, pT + ph + 10); c.globalAlpha = 1;
+  c.strokeStyle = 'rgba(235,84,84,0.35)'; c.setLineDash([2, 2]); c.stroke(); c.setLineDash([]);
+  c.font = '7px "IBM Plex Mono"'; c.fillStyle = '#e66767'; c.globalAlpha = 0.6;
+  c.fillText('cap', capX + 3, pT + 8); c.globalAlpha = 1;
 
-  // Current price dot
-  const dx = pL + (sold / maxT) * pw;
+  const dx = pL + (Math.min(sold, maxT) / maxT) * pw;
   const dy = pT + ph - (price / maxP) * ph;
-  c.beginPath(); c.arc(dx, dy, 5, 0, Math.PI * 2);
-  c.fillStyle = 'rgba(255,255,255,0.1)'; c.fill();
-  c.beginPath(); c.arc(dx, dy, 2.5, 0, Math.PI * 2);
-  c.fillStyle = '#ffffff'; c.fill();
-  c.font = '9px monospace'; c.fillStyle = '#e0e0f0';
-  c.fillText(price.toFixed(2), dx + 6, dy - 2);
-
-  // Axis
-  c.font = '7px monospace'; c.fillStyle = '#505070';
-  c.fillText('0', pL, pT + ph + 10);
-  c.fillText('tokens sold →', pL + pw / 2 - 20, pT + ph + 10);
-
+  c.beginPath(); c.arc(dx, dy, 5, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,0.12)'; c.fill();
+  c.beginPath(); c.arc(dx, dy, 2.4, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill();
+  c.font = '9px "IBM Plex Mono"'; c.fillStyle = '#e6edf3';
+  c.fillText(price.toFixed(2), Math.min(dx + 6, cw - 30), Math.max(dy - 3, 10));
+  c.font = '7px "IBM Plex Mono"'; c.fillStyle = '#57616e';
+  c.fillText('tokens sold →', pL + 2, pT + ph + 9);
   return cv;
 }
 
-canvas.addEventListener('mousemove', (e) => {
-  if (mode === 'walkthrough') return;
-  const rect = canvas.getBoundingClientRect();
-  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
-  const tx = mx + 15, ty = my + 15;
+// ═══════════════════════════════════════════════════════════════════════════
+// SHARED TOOLTIP / UTIL
+// ═══════════════════════════════════════════════════════════════════════════
 
-  // Check agents
-  let closestA = null, closestAD = 18;
-  for (const a of agents) {
-    const p = agentPos(a); if (!p) continue;
-    const d = Math.hypot(mx - p.x, my - p.y);
-    if (d < closestAD) { closestAD = d; closestA = a; }
-  }
-
-  if (closestA) {
-    hoveredAgent = closestA; hoveredEdge = null;
-    const a = closestA;
-    const rem = a.route.path.length - 1 - a.pathIndex;
-    const ps = `speed:${(a.prefs.speed*100)|0}% cost:${(a.prefs.cost*100)|0}% comfort:${(a.prefs.comfort*100)|0}%`;
-    tooltip.innerHTML = `
-      <div class="tt-title" style="color:${a.color}">Agent #${a.id}</div>
-      <div class="stat-row"><span class="stat-label">Route</span><span class="stat-value">${nodeName(a.origin)} → ${nodeName(a.dest)}</span></div>
-      <div class="stat-row"><span class="stat-label">Segments left</span><span class="stat-value">${rem}</span></div>
-      <div class="stat-row"><span class="stat-label">Cost so far</span><span class="stat-value">${a.totalCost.toFixed(2)}</span></div>
-      <div class="stat-row"><span class="stat-label">Preferences</span><span class="stat-value" style="font-size:10px">${ps}</span></div>
-      <div class="stat-row"><span class="stat-label">Rerouted</span><span class="stat-value">${a.rerouted ? 'Yes' : 'No'}</span></div>
-    `;
-    tooltip.style.display = 'block';
-    tooltip.style.left = tx + 'px'; tooltip.style.top = ty + 'px';
-    canvas.style.cursor = 'pointer';
-    return;
-  }
-
-  hoveredAgent = null;
-
-  // Check edges
-  let closestE = null, closestED = 15;
-  for (const e of edges) {
-    const na = nodes[e.a], nb = nodes[e.b];
-    const d = ptSegDist(mx, my, na.x, na.y, nb.x, nb.y);
-    if (d < closestED) { closestED = d; closestE = e; }
-  }
-
-  if (closestE) {
-    hoveredEdge = closestE;
-    const win = currentWindow();
-    const price = tokenPrice(closestE, win);
-    const sold = closestE.tokensSold[win] || 0;
-    tooltip.innerHTML = `
-      <div class="tt-title">Segment ${nodeName(closestE.a)} → ${nodeName(closestE.b)}</div>
-      <div class="stat-row"><span class="stat-label">Current price</span><span class="stat-value">${price.toFixed(3)}</span></div>
-      <div class="stat-row"><span class="stat-label">Tokens sold</span><span class="stat-value">${sold} / ${CAPACITY}</span></div>
-      <div class="stat-row"><span class="stat-label">Congestion</span><span class="stat-value">${((sold/CAPACITY)*100).toFixed(0)}%</span></div>
-      <div class="stat-row"><span class="stat-label">Window</span><span class="stat-value">${win}</span></div>
-      <div class="tt-section">
-        <div style="font-size:9px;color:#606080;text-transform:uppercase;letter-spacing:0.5px">Bonding curve</div>
-      </div>
-    `;
-    tooltip.querySelector('.tt-section').appendChild(drawBondingCurveMini(closestE, tooltip));
-    tooltip.style.display = 'block';
-    tooltip.style.left = tx + 'px'; tooltip.style.top = ty + 'px';
-    canvas.style.cursor = 'crosshair';
-  } else {
-    hoveredEdge = null; tooltip.style.display = 'none'; canvas.style.cursor = 'default';
-  }
-});
-
-canvas.addEventListener('mouseleave', () => {
-  hoveredAgent = null; hoveredEdge = null;
-  tooltip.style.display = 'none'; canvas.style.cursor = 'default';
-});
+function showTooltip(cx, cy, html) {
+  const tt = document.getElementById('tooltip');
+  tt.innerHTML = html;
+  tt.style.display = 'block';
+  const r = tt.getBoundingClientRect();
+  tt.style.left = Math.min(cx + 16, innerWidth - r.width - 8) + 'px';
+  tt.style.top = Math.min(cy + 16, innerHeight - r.height - 8) + 'px';
+}
+function hideTooltip() { document.getElementById('tooltip').style.display = 'none'; }
 
 function ptSegDist(px, py, ax, ay, bx, by) {
-  const dx = bx-ax, dy = by-ay, len2 = dx*dx+dy*dy;
-  if (!len2) return Math.hypot(px-ax, py-ay);
-  let t = ((px-ax)*dx + (py-ay)*dy) / len2;
+  const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+  if (!len2) return Math.hypot(px - ax, py - ay);
+  let t = ((px - ax) * dx + (py - ay) * dy) / len2;
   t = Math.max(0, Math.min(1, t));
-  return Math.hypot(px-(ax+t*dx), py-(ay+t*dy));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// STATS / LOG
-// ═══════════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════════
+// MAIN LOOP + UI WIRING
+// ═══════════════════════════════════════════════════════════════════════════
 
-function updateStats() {
-  document.getElementById('stat-tick').textContent = tick;
-  document.getElementById('stat-window').textContent = currentWindow();
-  document.getElementById('stat-agents').textContent = agents.length;
-  document.getElementById('stat-completed').textContent = completedTrips.length;
-  document.getElementById('stat-reroutes').textContent = totalReroutes;
-  if (completedTrips.length) {
-    const r = completedTrips.slice(-20);
-    const ad = r.reduce((s,t) => s+t.duration, 0)/r.length;
-    const ac = r.reduce((s,t) => s+t.cost, 0)/r.length;
-    const te = document.getElementById('stat-transit');
-    te.textContent = ad.toFixed(1)+' steps';
-    te.className = 'stat-value '+(ad<10?'good':ad<20?'warn':'bad');
-    const ce = document.getElementById('stat-cost');
-    ce.textContent = ac.toFixed(2);
-    ce.className = 'stat-value '+(ac<8?'good':ac<15?'warn':'bad');
+const RUN = { running: false, last: 0, mode: 'compare' };
+
+function drawAll() {
+  if (RUN.mode === 'compare') {
+    CMP.worlds.forEach((w, i) => {
+      const cv = CMP.canvases[i];
+      if (!cv) return;
+      drawWorld(w, cv, {
+        showCordon: w.policy === 'cordon',
+        hoverEdge: CMP.hover && CMP.hover.world === i ? CMP.hover.edge : null,
+      });
+    });
+    const mk = id => CMP.worlds.map((w, i) => ({
+      data: id === 'delay' ? w.delayHist : w.congHist,
+      color: w.def.color,
+      label: w.def.id === 'none' ? 'free' : w.def.id,
+    }));
+    drawChart(document.getElementById('chart-delay'), document.getElementById('tip-delay'), 'delay',
+      mk('delay'), { min: 1, minMax: 2, ref: 1, refLabel: 'free-flow', fmt: v => '×' + v.toFixed(2) });
+    drawChart(document.getElementById('chart-cong'), document.getElementById('tip-cong'), 'cong',
+      mk('cong'), { min: 0, minMax: 0.3, fmt: v => (v * 100).toFixed(0) + '%' });
+  } else {
+    drawMech();
   }
-  let tc = 0;
-  for (const e of edges) tc += edgeCongestion(e);
-  const avg = tc / edges.length;
-  const ce = document.getElementById('stat-congestion');
-  ce.textContent = (avg*100).toFixed(0)+'%';
-  ce.className = 'stat-value '+(avg<0.3?'good':avg<0.6?'warn':'bad');
-  let mn = Infinity, mx = 0;
-  const win = currentWindow();
-  for (const e of edges) { const p = tokenPrice(e, win); mn = Math.min(mn,p); mx = Math.max(mx,p); }
-  document.getElementById('stat-spread').textContent = mn.toFixed(2)+' — '+mx.toFixed(2);
-}
-
-function logEvent(msg) {
-  const log = document.getElementById('event-log');
-  const d = document.createElement('div');
-  d.className = 'event';
-  d.innerHTML = `<span>t=${tick}</span> ${msg}`;
-  log.prepend(d);
-  while (log.children.length > 50) log.removeChild(log.lastChild);
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// SIMULATION LOOP
-// ═══════════════════════════════════════════════════════════════════════════════
-
-function simTick() {
-  tick++;
-  const rate = parseInt(document.getElementById('ctrl-spawn').value);
-  if (tick % Math.max(1, 8 - rate) === 0) spawnAgent();
-  const win = currentWindow();
-  for (const e of edges) {
-    for (const w in e.tokensSold) { if (parseInt(w) < win - 2) delete e.tokensSold[w]; }
-    e.priceHistory.push(tokenPrice(e, win));
-    if (e.priceHistory.length > 100) e.priceHistory.shift();
-  }
-  moveAgents();
-  updateStats();
 }
 
 function loop(ts) {
-  if (!running) return;
   const speed = parseInt(document.getElementById('ctrl-speed').value);
-  const interval = Math.max(20, 300 - speed * 25);
-  if (ts - lastTickTime >= interval) { simTick(); lastTickTime = ts; }
-  draw();
-  animFrame = requestAnimationFrame(loop);
+  const interval = Math.max(16, 290 - speed * 25);
+  if (RUN.running && ts - RUN.last >= interval) {
+    RUN.last = ts;
+    if (RUN.mode === 'compare') cmpTick();
+    else mechTick();
+  }
+  drawAll();
+  requestAnimationFrame(loop);
 }
 
-document.getElementById('btn-start').addEventListener('click', () => {
-  if (mode === 'walkthrough') endWalkthrough();
-  running = !running;
-  document.getElementById('btn-start').textContent = running ? 'Pause' : 'Start';
-  if (running) { lastTickTime = performance.now(); animFrame = requestAnimationFrame(loop); }
-});
+function toggleRun(force) {
+  RUN.running = force != null ? force : !RUN.running;
+  document.getElementById('btn-run').textContent = RUN.running ? 'Pause' : 'Run';
+  document.getElementById('foot-status').textContent = RUN.running ? 'running · seed ' + SEED : 'paused · seed ' + SEED;
+  if (RUN.running) dismissIntro();
+}
 
-document.getElementById('btn-step').addEventListener('click', () => {
-  if (mode === 'walkthrough') endWalkthrough();
-  if (!running) { simTick(); draw(); }
-});
+function dismissIntro() {
+  document.getElementById('intro').classList.add('gone');
+}
 
+document.getElementById('btn-run').addEventListener('click', () => toggleRun());
+document.getElementById('btn-intro-run').addEventListener('click', () => toggleRun(true));
+document.getElementById('btn-rush').addEventListener('click', () => {
+  if (RUN.mode === 'compare') CMP.rushUntil = CMP.t + 90;
+  else MECH.rushUntil = MECH.t + 90;
+  dismissIntro();
+  if (!RUN.running) toggleRun(true);
+});
 document.getElementById('btn-reset').addEventListener('click', () => {
-  running = false;
-  document.getElementById('btn-start').textContent = 'Start';
-  if (animFrame) cancelAnimationFrame(animFrame);
-  tick = 0; agents = []; completedTrips = []; totalReroutes = 0; agentIdCounter = 0;
-  for (const e of edges) e.tokensSold = {};
-  document.getElementById('event-log').innerHTML = '';
-  updateStats(); draw();
+  toggleRun(false);
+  cmpReset(false);
+  document.getElementById('intro').classList.remove('gone');
+});
+document.getElementById('btn-reseed').addEventListener('click', () => {
+  toggleRun(false);
+  cmpReset(true);
+  document.getElementById('intro').classList.remove('gone');
 });
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// INIT
-// ═══════════════════════════════════════════════════════════════════════════════
+document.getElementById('ctrl-reroute').addEventListener('input', e => {
+  if (MECH.world) MECH.world.rrOverride = parseInt(e.target.value) / 100;
+});
+document.getElementById('ctrl-steep').addEventListener('input', e => {
+  if (MECH.world) MECH.world.kOverride = parseInt(e.target.value) / 100;
+});
 
-resize();
-buildGraph();
-updateStats();
-initWalkthrough();
-draw();
+function setMode(m) {
+  RUN.mode = m;
+  document.getElementById('tab-compare').classList.toggle('active', m === 'compare');
+  document.getElementById('tab-mechanism').classList.toggle('active', m === 'mechanism');
+  document.getElementById('compare').classList.toggle('hidden', m !== 'compare');
+  document.getElementById('mechanism').classList.toggle('hidden', m !== 'mechanism');
+  hideTooltip();
+  if (m === 'mechanism' && MECH.inWalkthrough) toggleRun(false);
+}
+document.getElementById('tab-compare').addEventListener('click', () => setMode('compare'));
+document.getElementById('tab-mechanism').addEventListener('click', () => setMode('mechanism'));
 
+// chart hover wiring
+for (const key of ['delay', 'cong']) {
+  const cv = document.getElementById('chart-' + key);
+  cv.addEventListener('mousemove', e => {
+    const r = cv.getBoundingClientRect();
+    chartHover[key] = e.clientX - r.left;
+  });
+  cv.addEventListener('mouseleave', () => { chartHover[key] = null; });
+}
+
+window.addEventListener('resize', drawAll);
+
+// expose for testing
+window.__sim = { CMP, MECH, CFG, cmpTick, get worlds() { return CMP.worlds; } };
+
+// ── init ──
+cmpReset(false);
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>
